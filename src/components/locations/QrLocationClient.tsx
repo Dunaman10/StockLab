@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Anchor,
   Badge,
@@ -18,6 +19,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import {
   IconArrowLeft,
   IconChevronRight,
@@ -25,6 +27,11 @@ import {
   IconQrcode,
   IconSearch,
 } from '@tabler/icons-react';
+import {
+  QuickActionDrawer,
+  type ActionableItem,
+  type LocationOption,
+} from '@/components/transactions/QuickActionDrawer';
 
 export interface QrLocationInfo {
   id: string;
@@ -41,31 +48,15 @@ export interface QrDrawerSummary {
   itemCount: number;
 }
 
-export interface QrItemSummary {
-  id: string;
-  name: string;
-  category: 'CONSUMABLE' | 'RETURNABLE';
-  quantity: string;
-  unit: string;
-  packageSize: string | null;
-  packageUnit: string | null;
-  conditionStatus: 'BARU' | 'TERBUKA' | 'BEKAS' | 'HABIS';
-  isUncountable: boolean;
-  uncountableStatus: 'TERSEDIA' | 'SEDIKIT' | 'HABIS' | null;
-  ownerLabel: string;
-  minStock: string;
-  notes: string | null;
-  locationName: string;
-}
-
 interface QrLocationClientProps {
   location: QrLocationInfo;
   parentCabinet: { name: string; qrCode: string } | null;
   drawers: QrDrawerSummary[];
-  items: QrItemSummary[];
+  initialItems: ActionableItem[];
+  locationOptions: LocationOption[];
 }
 
-function getConditionColor(status: QrItemSummary['conditionStatus']): string {
+function getConditionColor(status: ActionableItem['conditionStatus']): string {
   switch (status) {
     case 'BARU':
       return 'teal';
@@ -78,13 +69,32 @@ function getConditionColor(status: QrItemSummary['conditionStatus']): string {
   }
 }
 
+function getConditionLabel(status: ActionableItem['conditionStatus']): string {
+  switch (status) {
+    case 'BARU':
+      return 'Baru';
+    case 'TERBUKA':
+      return 'Terbuka';
+    case 'BEKAS':
+      return 'Bekas';
+    case 'HABIS':
+      return 'Habis';
+  }
+}
+
 export function QrLocationClient({
   location,
   parentCabinet,
   drawers,
-  items,
+  initialItems,
+  locationOptions,
 }: QrLocationClientProps) {
+  const router = useRouter();
   const [search, setSearch] = useState('');
+  const [items, setItems] = useState<ActionableItem[]>(initialItems);
+  const [selectedItem, setSelectedItem] = useState<ActionableItem | null>(null);
+  const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
+    useDisclosure(false);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -96,6 +106,24 @@ export function QrLocationClient({
         item.locationName.toLowerCase().includes(q)
     );
   }, [items, search]);
+
+  const handleCardClick = (item: ActionableItem) => {
+    setSelectedItem(item);
+    openDrawer();
+  };
+
+  const handleSuccess = (updated: ActionableItem | null, actionType: string) => {
+    if (updated) {
+      if (actionType === 'TRANSFER' && updated.locationId !== location.id) {
+        setItems((prev) => prev.filter((i) => i.id !== updated.id));
+      } else {
+        setItems((prev) =>
+          prev.map((i) => (i.id === updated.id ? updated : i))
+        );
+      }
+    }
+    router.refresh();
+  };
 
   return (
     <Container size="md" px={0}>
@@ -134,10 +162,7 @@ export function QrLocationClient({
                 {location.name}
               </Title>
               <Text size="xs" c="dimmed" mt={2}>
-                {items.length} item tercatat
-                {location.type === 'CABINET' &&
-                  drawers.length > 0 &&
-                  ` • ${drawers.length} laci`}
+                Ketuk barang untuk catat pemakaian cepat • {items.length} item
               </Text>
             </Box>
 
@@ -232,7 +257,13 @@ export function QrLocationClient({
               const isLowStock = !item.isUncountable && qtyNum <= minNum;
 
               return (
-                <Card key={item.id} p="md" radius="md">
+                <Card
+                  key={item.id}
+                  p="md"
+                  radius="md"
+                  onClick={() => handleCardClick(item)}
+                  style={{ cursor: 'pointer', minHeight: 68 }}
+                >
                   <Stack gap="xs">
                     <Group
                       justify="space-between"
@@ -250,7 +281,7 @@ export function QrLocationClient({
                             color={getConditionColor(item.conditionStatus)}
                             variant="light"
                           >
-                            {item.conditionStatus}
+                            {getConditionLabel(item.conditionStatus)}
                           </Badge>
                           <Badge
                             size="sm"
@@ -264,7 +295,7 @@ export function QrLocationClient({
                               : 'Habis Pakai'}
                           </Badge>
                           {item.ownerLabel !== 'Umum Lab' && (
-                            <Badge size="sm" color="grape" variant="light">
+                            <Badge size="sm" color="yellow" variant="filled">
                               Milik: {item.ownerLabel}
                             </Badge>
                           )}
@@ -274,6 +305,12 @@ export function QrLocationClient({
                                 {item.locationName}
                               </Badge>
                             )}
+                          {item.openRemaining !== null && item.packageUnit && (
+                            <Badge size="sm" color="blue" variant="outline">
+                              Sisa terbuka: ~{Number(item.openRemaining)}{' '}
+                              {item.packageUnit}
+                            </Badge>
+                          )}
                         </Group>
                       </Box>
 
@@ -323,6 +360,14 @@ export function QrLocationClient({
           )}
         </Stack>
       </Stack>
+
+      <QuickActionDrawer
+        item={selectedItem}
+        opened={drawerOpened}
+        onClose={closeDrawer}
+        locationOptions={locationOptions}
+        onSuccess={handleSuccess}
+      />
     </Container>
   );
 }

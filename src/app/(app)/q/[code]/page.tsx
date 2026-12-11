@@ -13,8 +13,11 @@ import { IconMapPin, IconQrcode } from '@tabler/icons-react';
 import {
   QrLocationClient,
   type QrDrawerSummary,
-  type QrItemSummary,
 } from '@/components/locations/QrLocationClient';
+import type {
+  ActionableItem,
+  LocationOption,
+} from '@/components/transactions/QuickActionDrawer';
 import { db } from '@/db';
 import { items, locations } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
@@ -67,15 +70,29 @@ export default async function QrLocationPage({
     );
   }
 
+  const allLocations = await db
+    .select()
+    .from(locations)
+    .orderBy(asc(locations.qrCode), asc(locations.name));
+
+  const locById = new Map(allLocations.map((l) => [l.id, l]));
+  const locationOptions: LocationOption[] = allLocations.map((l) => {
+    const parent = l.parentId ? locById.get(l.parentId) : null;
+    return {
+      value: l.id,
+      label: parent
+        ? `${parent.name} / ${l.name} (${l.qrCode})`
+        : `${l.name} (${l.qrCode})`,
+    };
+  });
+
   let parentCabinet: { name: string; qrCode: string } | null = null;
   let drawers: QrDrawerSummary[] = [];
-  let locationItems: QrItemSummary[] = [];
+  let locationItems: ActionableItem[] = [];
 
   if (location.type === 'DRAWER') {
     if (location.parentId) {
-      const parent = await db.query.locations.findFirst({
-        where: eq(locations.id, location.parentId),
-      });
+      const parent = locById.get(location.parentId);
       if (parent) {
         parentCabinet = { name: parent.name, qrCode: parent.qrCode };
       }
@@ -89,12 +106,14 @@ export default async function QrLocationPage({
 
     locationItems = rows.map((row) => ({
       id: row.id,
+      locationId: row.locationId,
       name: row.name,
       category: row.category,
       quantity: row.quantity,
       unit: row.unit,
       packageSize: row.packageSize,
       packageUnit: row.packageUnit,
+      openRemaining: row.openRemaining,
       conditionStatus: row.conditionStatus,
       isUncountable: row.isUncountable,
       uncountableStatus: row.uncountableStatus,
@@ -104,12 +123,7 @@ export default async function QrLocationPage({
       locationName: location.name,
     }));
   } else {
-    const childDrawers = await db
-      .select()
-      .from(locations)
-      .where(eq(locations.parentId, location.id))
-      .orderBy(asc(locations.qrCode), asc(locations.name));
-
+    const childDrawers = allLocations.filter((l) => l.parentId === location.id);
     const allLocIds = [location.id, ...childDrawers.map((d) => d.id)];
 
     const [drawerCounts, rows] = await Promise.all([
@@ -130,12 +144,6 @@ export default async function QrLocationPage({
       countMap.set(c.locationId, Number(c.total));
     }
 
-    const locNameMap = new Map<string, string>();
-    locNameMap.set(location.id, location.name);
-    for (const d of childDrawers) {
-      locNameMap.set(d.id, d.name);
-    }
-
     drawers = childDrawers.map((d) => ({
       id: d.id,
       name: d.name,
@@ -145,19 +153,21 @@ export default async function QrLocationPage({
 
     locationItems = rows.map((row) => ({
       id: row.id,
+      locationId: row.locationId,
       name: row.name,
       category: row.category,
       quantity: row.quantity,
       unit: row.unit,
       packageSize: row.packageSize,
       packageUnit: row.packageUnit,
+      openRemaining: row.openRemaining,
       conditionStatus: row.conditionStatus,
       isUncountable: row.isUncountable,
       uncountableStatus: row.uncountableStatus,
       ownerLabel: row.ownerLabel,
       minStock: row.minStock,
       notes: row.notes,
-      locationName: locNameMap.get(row.locationId) ?? location.name,
+      locationName: locById.get(row.locationId)?.name ?? location.name,
     }));
   }
 
@@ -172,7 +182,8 @@ export default async function QrLocationPage({
       }}
       parentCabinet={parentCabinet}
       drawers={drawers}
-      items={locationItems}
+      initialItems={locationItems}
+      locationOptions={locationOptions}
     />
   );
 }
