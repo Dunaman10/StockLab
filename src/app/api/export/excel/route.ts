@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 import dayjs from 'dayjs';
 import ExcelJS from 'exceljs';
 import { and, asc, count, desc, eq, gte, lt } from 'drizzle-orm';

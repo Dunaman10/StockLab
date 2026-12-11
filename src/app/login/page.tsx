@@ -8,6 +8,8 @@ import {
   Button,
   Center,
   Container,
+  Divider,
+  Group,
   Paper,
   PasswordInput,
   Stack,
@@ -103,6 +105,29 @@ function LoginFormContent() {
     }
   };
 
+  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
+  const fillDemoAccount = (role: 'ADMIN' | 'RESEARCHER') => {
+    if (role === 'ADMIN') {
+      form.setValues({
+        email:
+          process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL || 'admin@stocklab.id',
+        password:
+          process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD || 'AdminStockLab123!',
+      });
+    } else {
+      form.setValues({
+        email:
+          process.env.NEXT_PUBLIC_DEMO_RESEARCHER_EMAIL ||
+          'periset@stocklab.id',
+        password:
+          process.env.NEXT_PUBLIC_DEMO_RESEARCHER_PASSWORD ||
+          'PerisetStockLab123!',
+      });
+    }
+    setErrorMsg(null);
+  };
+
   return (
     <Center mih="100dvh" bg="var(--mantine-color-gray-0)" p="md">
       <Container size={420} w="100%" px={0}>
@@ -165,6 +190,32 @@ function LoginFormContent() {
                 </Button>
               </Stack>
             </form>
+
+            {isDemoMode && (
+              <Stack gap="xs">
+                <Divider label="Mode Demo Klien" labelPosition="center" />
+                <Group grow gap="xs">
+                  <Button
+                    type="button"
+                    variant="light"
+                    color="teal"
+                    size="xs"
+                    onClick={() => fillDemoAccount('ADMIN')}
+                  >
+                    Isi Akun Demo Admin
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="light"
+                    color="cyan"
+                    size="xs"
+                    onClick={() => fillDemoAccount('RESEARCHER')}
+                  >
+                    Isi Akun Demo Periset
+                  </Button>
+                </Group>
+              </Stack>
+            )}
 
             <Text size="xs" c="dimmed" ta="center" lh={1.5}>
               Sesi login tersimpan otomatis di perangkat Anda agar siap digunakan

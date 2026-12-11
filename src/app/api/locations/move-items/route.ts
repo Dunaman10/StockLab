@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
