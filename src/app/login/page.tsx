@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Alert,
   Box,
@@ -38,11 +38,10 @@ function mapAuthError(message: string): string {
   if (lower.includes('too many requests')) {
     return 'Terlalu banyak percobaan login. Silakan tunggu beberapa saat.';
   }
-  return 'Gagal masuk ke sistem. Periksa koneksi internet dan coba lagi.';
+  return `Gagal masuk ke sistem: ${message}`;
 }
 
 function LoginFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get('next') || '/dashboard';
 
@@ -92,8 +91,7 @@ function LoginFormContent() {
         color: 'teal',
       });
 
-      router.push(nextPath.startsWith('/') ? nextPath : '/dashboard');
-      router.refresh();
+      window.location.assign(nextPath.startsWith('/') ? nextPath : '/dashboard');
     } catch (err) {
       const msg =
         err instanceof Error

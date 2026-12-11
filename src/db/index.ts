@@ -1,28 +1,48 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema';
 
-const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) {
-  throw new Error(
-    'Variabel lingkungan DATABASE_URL belum dikonfigurasi. Periksa file .env atau .env.local.'
-  );
-}
-
-// Disable prefetch as it is not supported for Supabase "Transaction" pool mode
 const globalForDb = globalThis as unknown as {
   pgClient: postgres.Sql | undefined;
+  drizzleDb: PostgresJsDatabase<typeof schema> | undefined;
 };
 
-const client =
-  globalForDb.pgClient ??
-  postgres(connectionString, {
-    prepare: false,
-  });
+function createDbInstance(): PostgresJsDatabase<typeof schema> {
+  if (globalForDb.drizzleDb) {
+    return globalForDb.drizzleDb;
+  }
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.pgClient = client;
+  const connectionString = process.env.DATABASE_URL;
+
+  if (!connectionString) {
+    throw new Error(
+      'Variabel lingkungan DATABASE_URL belum dikonfigurasi. Periksa file .env atau .env.local.'
+    );
+  }
+
+  // Disable prefetch as it is not supported for Supabase "Transaction" pool mode
+  const client =
+    globalForDb.pgClient ??
+    postgres(connectionString, {
+      prepare: false,
+    });
+
+  const instance = drizzle(client, { schema });
+
+  if (process.env.NODE_ENV !== 'production') {
+    globalForDb.pgClient = client;
+    globalForDb.drizzleDb = instance;
+  }
+
+  return instance;
 }
 
-export const db = drizzle(client, { schema });
+// Lazy proxy agar import `db` tidak melempar error saat module evaluation
+// (misalnya saat `next build` atau sebelum `.env` dikonfigurasi).
+export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
+  get(_target, prop, receiver) {
+    const instance = createDbInstance();
+    const value = Reflect.get(instance, prop, receiver);
+    return typeof value === 'function' ? value.bind(instance) : value;
+  },
+});
