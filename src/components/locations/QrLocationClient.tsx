@@ -13,6 +13,7 @@ import {
   Container,
   Divider,
   Group,
+  Pagination,
   SimpleGrid,
   Stack,
   Text,
@@ -93,6 +94,7 @@ export function QrLocationClient({
   isAdmin = false,
 }: QrLocationClientProps) {
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [selectedItem, setSelectedItem] = useState<ActionableItem | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false);
@@ -129,6 +131,8 @@ export function QrLocationClient({
     return initialItems;
   }, [dexieItems, initialItems, locationNameMap, location.name]);
 
+  const PAGE_SIZE = 20;
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return items;
@@ -139,6 +143,11 @@ export function QrLocationClient({
         item.locationName.toLowerCase().includes(q)
     );
   }, [items, search]);
+
+  const paginatedItems = useMemo(() => {
+    const from = (page - 1) * PAGE_SIZE;
+    return filteredItems.slice(from, from + PAGE_SIZE);
+  }, [filteredItems, page]);
 
   const handleCardClick = (item: ActionableItem) => {
     if (isAdmin) return;
@@ -265,7 +274,10 @@ export function QrLocationClient({
           leftSection={<IconSearch size={18} />}
           size="md"
           value={search}
-          onChange={(e) => setSearch(e.currentTarget.value)}
+          onChange={(e) => {
+            setSearch(e.currentTarget.value);
+            setPage(1);
+          }}
         />
 
         <Stack gap="xs">
@@ -278,7 +290,7 @@ export function QrLocationClient({
               </Text>
             </Card>
           ) : (
-            filteredItems.map((item) => {
+            paginatedItems.map((item) => {
               const qtyNum = Number(item.quantity);
               const minNum = Number(item.minStock);
               const isLowStock = !item.isUncountable && qtyNum <= minNum;
@@ -386,6 +398,17 @@ export function QrLocationClient({
             })
           )}
         </Stack>
+
+        {filteredItems.length > PAGE_SIZE && (
+          <Group justify="center" mt="xs">
+            <Pagination
+              total={Math.ceil(filteredItems.length / PAGE_SIZE)}
+              value={page}
+              onChange={setPage}
+              size="sm"
+            />
+          </Group>
+        )}
       </Stack>
 
       <QuickActionDrawer

@@ -11,6 +11,7 @@ import {
   Container,
   Group,
   NumberInput,
+  Pagination,
   SegmentedControl,
   Select,
   Stack,
@@ -66,8 +67,11 @@ export function OpnameClient({
     locationOptions[0]?.value ?? null
   );
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [drafts, setDrafts] = useState<Record<string, OpnameDraft>>({});
   const [saving, setSaving] = useState(false);
+
+  const PAGE_SIZE = 20;
 
   const locationItems = useMemo(() => {
     if (!selectedLocationId) return [];
@@ -78,6 +82,11 @@ export function OpnameClient({
       return i.name.toLowerCase().includes(q);
     });
   }, [allItems, selectedLocationId, search]);
+
+  const paginatedLocationItems = useMemo(() => {
+    const from = (page - 1) * PAGE_SIZE;
+    return locationItems.slice(from, from + PAGE_SIZE);
+  }, [locationItems, page]);
 
   const getDraft = (item: OpnameItemRow): OpnameDraft => {
     return (
@@ -221,6 +230,7 @@ export function OpnameClient({
                 value={selectedLocationId}
                 onChange={(val) => {
                   setSelectedLocationId(val);
+                  setPage(1);
                   setDrafts({});
                 }}
                 w={{ base: '100%', sm: 280 }}
@@ -230,7 +240,10 @@ export function OpnameClient({
                 placeholder="Ketik nama barang..."
                 leftSection={<IconSearch size={16} />}
                 value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
+                onChange={(e) => {
+                  setSearch(e.currentTarget.value);
+                  setPage(1);
+                }}
                 w={{ base: '100%', sm: 240 }}
               />
             </Group>
@@ -253,7 +266,7 @@ export function OpnameClient({
               </Text>
             </Card>
           ) : (
-            locationItems.map((item) => {
+            paginatedLocationItems.map((item) => {
               const draft = getDraft(item);
               const systemQty = Number(item.quantity);
               const diff = item.isUncountable
@@ -384,7 +397,7 @@ export function OpnameClient({
                   </Table.Td>
                 </Table.Tr>
               ) : (
-                locationItems.map((item) => {
+                paginatedLocationItems.map((item) => {
                   const draft = getDraft(item);
                   const systemQty = Number(item.quantity);
                   const diff = item.isUncountable
@@ -512,6 +525,17 @@ export function OpnameClient({
             </Table.Tbody>
           </Table>
         </Card>
+
+        {locationItems.length > PAGE_SIZE && (
+          <Group justify="center" mt="xs">
+            <Pagination
+              total={Math.ceil(locationItems.length / PAGE_SIZE)}
+              value={page}
+              onChange={setPage}
+              size="sm"
+            />
+          </Group>
+        )}
       </Stack>
     </Container>
   );

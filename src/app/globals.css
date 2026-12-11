@@ -5,6 +5,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.mobile-nav-item {
+  transition: color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.mobile-nav-item:active {
+  transform: scale(0.95);
+}
+
 @media print {
   @page {
     size: A4 portrait;

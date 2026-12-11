@@ -12,6 +12,7 @@ import {
   Badge,
   Box,
   Button,
+  Drawer,
   Group,
   Menu,
   NavLink,
@@ -36,6 +37,7 @@ import {
   IconLayoutDashboard,
   IconLogout,
   IconMapPin,
+  IconMenu2,
   IconMoon,
   IconQrcode,
   IconSun,
@@ -103,6 +105,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   });
   const [loggingOut, setLoggingOut] = useState(false);
   const [flushing, setFlushing] = useState(false);
+  const [moreMenuOpened, setMoreMenuOpened] = useState(false);
 
   const pendingCount = useLiveQuery(
     () => offlineDb.pendingTransactions.count(),
@@ -391,71 +394,122 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
           backgroundColor: 'var(--mantine-color-body)',
         }}
       >
-        <Group
-          justify="space-around"
-          align="center"
-          h={64}
-          px="xs"
-          wrap="nowrap"
+        <Box
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(5, 1fr)',
+            alignItems: 'center',
+            height: 62,
+            paddingInline: 4,
+          }}
         >
           <MobileNavItem
             href="/dashboard"
             label="Beranda"
             active={isActive('/dashboard')}
-            icon={<IconHome size={22} stroke={1.8} />}
+            icon={<IconHome size={20} stroke={1.8} />}
           />
 
-          <UnstyledButton
-            component={Link}
+          <MobileNavItem
             href="/scan"
-            aria-label="Scan QR"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: 64,
-              minHeight: 48,
-              marginTop: -18,
-            }}
-          >
-            <ThemeIcon
-              size={52}
-              radius="xl"
-              color="teal"
-              variant="filled"
-              style={{
-                boxShadow: 'var(--mantine-shadow-md)',
-                border: '3px solid var(--mantine-color-body)',
-              }}
-            >
-              <IconQrcode size={26} stroke={2} />
-            </ThemeIcon>
-            <Text
-              size="11px"
-              fw={isActive('/scan') ? 700 : 600}
-              c="teal.7"
-              mt={2}
-            >
-              Scan QR
-            </Text>
-          </UnstyledButton>
+            label="Scan QR"
+            active={isActive('/scan')}
+            icon={<IconQrcode size={20} stroke={1.8} />}
+          />
 
           <MobileNavItem
             href="/items"
             label="Inventaris"
             active={isActive('/items')}
-            icon={<IconBox size={22} stroke={1.8} />}
+            icon={<IconBox size={20} stroke={1.8} />}
           />
 
           <MobileNavItem
             href="/transactions"
             label="Riwayat"
             active={isActive('/transactions')}
-            icon={<IconHistory size={22} stroke={1.8} />}
+            icon={<IconHistory size={20} stroke={1.8} />}
           />
-        </Group>
+
+          <UnstyledButton
+            onClick={() => setMoreMenuOpened(true)}
+            className="mobile-nav-item"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 48,
+              paddingBlock: 6,
+              borderRadius: 'var(--mantine-radius-md)',
+              backgroundColor: moreMenuOpened
+                ? 'light-dark(var(--mantine-color-teal-0), rgba(12, 166, 120, 0.14))'
+                : 'transparent',
+              color: moreMenuOpened
+                ? 'light-dark(var(--mantine-color-teal-7), var(--mantine-color-teal-4))'
+                : 'var(--mantine-color-dimmed)',
+            }}
+          >
+            <IconMenu2 size={20} stroke={1.8} />
+            <Text size="11px" fw={moreMenuOpened ? 700 : 500} mt={3} lh={1.1}>
+              Lainnya
+            </Text>
+          </UnstyledButton>
+        </Box>
       </Paper>
+
+      <Drawer
+        opened={moreMenuOpened}
+        onClose={() => setMoreMenuOpened(false)}
+        position="bottom"
+        size="auto"
+        title="Menu Lainnya"
+        styles={{
+          content: {
+            borderTopLeftRadius: 'var(--mantine-radius-lg)',
+            borderTopRightRadius: 'var(--mantine-radius-lg)',
+            paddingBottom: 'env(safe-area-inset-bottom)',
+          },
+        }}
+      >
+        <Stack gap={4}>
+          {visibleNavItems
+            .filter(
+              (item) =>
+                !['/dashboard', '/scan', '/items', '/transactions'].includes(
+                  item.href
+                )
+            )
+            .map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.href}
+                  component={Link}
+                  href={item.href}
+                  label={item.label}
+                  leftSection={<Icon size={18} stroke={1.8} />}
+                  active={isActive(item.href)}
+                  color="teal"
+                  variant="light"
+                  onClick={() => setMoreMenuOpened(false)}
+                  style={{ borderRadius: 'var(--mantine-radius-md)' }}
+                />
+              );
+            })}
+          <NavLink
+            component={Link}
+            href="/profile"
+            label="Profil & Password"
+            leftSection={<IconUserCog size={18} stroke={1.8} />}
+            active={isActive('/profile')}
+            color="teal"
+            variant="light"
+            onClick={() => setMoreMenuOpened(false)}
+            style={{ borderRadius: 'var(--mantine-radius-md)' }}
+          />
+        </Stack>
+      </Drawer>
     </AppShell>
     </SyncProvider>
   );
@@ -473,20 +527,25 @@ function MobileNavItem({ href, label, active, icon }: MobileNavItemProps) {
     <UnstyledButton
       component={Link}
       href={href}
+      className="mobile-nav-item"
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        minWidth: 56,
-        minHeight: 44,
+        minHeight: 48,
+        paddingBlock: 6,
+        borderRadius: 'var(--mantine-radius-md)',
+        backgroundColor: active
+          ? 'light-dark(var(--mantine-color-teal-0), rgba(12, 166, 120, 0.14))'
+          : 'transparent',
         color: active
-          ? 'var(--mantine-color-teal-7)'
+          ? 'light-dark(var(--mantine-color-teal-7), var(--mantine-color-teal-4))'
           : 'var(--mantine-color-dimmed)',
       }}
     >
       {icon}
-      <Text size="11px" fw={active ? 700 : 500} mt={2}>
+      <Text size="11px" fw={active ? 700 : 500} mt={3} lh={1.1}>
         {label}
       </Text>
     </UnstyledButton>

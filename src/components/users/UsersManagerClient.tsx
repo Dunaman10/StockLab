@@ -50,6 +50,8 @@ export function UsersManagerClient({
   const router = useRouter();
   const [users, setUsers] = useState<UserProfileRow[]>(initialUsers);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   const [formOpened, { open: openForm, close: closeForm }] =
     useDisclosure(false);
@@ -217,7 +219,10 @@ export function UsersManagerClient({
           placeholder="Cari nama atau email pengguna..."
           leftSection={<IconSearch size={16} />}
           value={search}
-          onChange={(e) => setSearch(e.currentTarget.value)}
+          onChange={(e) => {
+            setSearch(e.currentTarget.value);
+            setPage(1);
+          }}
         />
 
         <DataTable
@@ -226,7 +231,11 @@ export function UsersManagerClient({
           striped
           highlightOnHover
           minHeight={200}
-          records={filtered}
+          records={filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+          totalRecords={filtered.length}
+          recordsPerPage={PAGE_SIZE}
+          page={page}
+          onPageChange={setPage}
           noRecordsText="Belum ada pengguna."
           columns={[
             {
