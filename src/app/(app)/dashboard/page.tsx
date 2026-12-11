@@ -3,13 +3,10 @@ import dayjs from 'dayjs';
 import { and, count, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   Alert,
-  Badge,
   Box,
   Button,
   Card,
   Container,
-  Grid,
-  GridCol,
   Group,
   SimpleGrid,
   Stack,
@@ -29,20 +26,10 @@ import {
   BorrowedToolsCard,
   type BorrowedToolItem,
 } from '@/components/dashboard/BorrowedToolsCard';
+import { DashboardPanels } from '@/components/dashboard/DashboardPanels';
 import { db } from '@/db';
 import { items, locations, profiles, transactions } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
-
-const TX_TYPE_LABELS: Record<string, string> = {
-  IN: 'Restok',
-  OUT_USE: 'Ambil',
-  OPEN_BOTTLE: 'Buka Kemasan',
-  FINISH_BOTTLE: 'Botol Habis',
-  BORROW: 'Pinjam',
-  RETURN: 'Kembali',
-  TRANSFER: 'Pindah Lokasi',
-  OPNAME_ADJUST: 'Opname',
-};
 
 export default async function DashboardPage({
   searchParams,
@@ -305,132 +292,14 @@ export default async function DashboardPage({
           showBorrower={isAdmin}
         />
 
-        <Grid gutter="md">
-          <GridCol span={{ base: 12, md: 6 }}>
-            <Card p="md" radius="md" h="100%">
-              <Stack gap="sm">
-                <Group justify="space-between">
-                  <Group gap="xs">
-                    <IconAlertTriangle
-                      size={18}
-                      color="var(--mantine-color-red-6)"
-                    />
-                    <Text fw={700} size="sm">
-                      Peringatan Stok Menipis
-                    </Text>
-                  </Group>
-                  <Badge color="red" variant="light">
-                    {lowStockCount} item
-                  </Badge>
-                </Group>
-
-                {lowStockRows.length === 0 ? (
-                  <Text size="xs" c="dimmed">
-                    Seluruh stok barang dalam kondisi aman.
-                  </Text>
-                ) : (
-                  <Stack gap={6}>
-                    {lowStockRows.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={`/q/${encodeURIComponent(item.qrCode)}`}
-                        style={{ textDecoration: 'none' }}
-                      >
-                        <Card p="xs" radius="sm" bg="red.0">
-                          <Group justify="space-between" wrap="nowrap">
-                            <Box style={{ flex: 1 }}>
-                              <Text size="xs" fw={700} c="dark.9" lineClamp={1}>
-                                {item.name}
-                              </Text>
-                              <Text size="11px" c="dimmed">
-                                {item.locationName}
-                              </Text>
-                            </Box>
-                            <Badge color="red" size="sm" variant="filled">
-                              {item.isUncountable
-                                ? item.uncountableStatus
-                                : `${Number(item.quantity)} ${item.unit}`}
-                            </Badge>
-                          </Group>
-                        </Card>
-                      </Link>
-                    ))}
-                  </Stack>
-                )}
-              </Stack>
-            </Card>
-          </GridCol>
-
-          <GridCol span={{ base: 12, md: 6 }}>
-            <Card p="md" radius="md" h="100%">
-              <Stack gap="sm">
-                <Group justify="space-between">
-                  <Group gap="xs">
-                    <IconHistory
-                      size={18}
-                      color="var(--mantine-color-teal-6)"
-                    />
-                    <Text fw={700} size="sm">
-                      Aktivitas Terbaru
-                    </Text>
-                  </Group>
-                  <Link href="/transactions" style={{ textDecoration: 'none' }}>
-                    <Button size="xs" variant="subtle">
-                      Lihat Semua
-                    </Button>
-                  </Link>
-                </Group>
-
-                {recentTxRows.length === 0 ? (
-                  <Text size="xs" c="dimmed">
-                    Belum ada aktivitas transaksi tercatat.
-                  </Text>
-                ) : (
-                  <Stack gap={6}>
-                    {recentTxRows.map((tx) => (
-                      <Card key={tx.id} p="xs" radius="sm" bg="gray.0">
-                        <Group justify="space-between" wrap="nowrap" gap="xs">
-                          <Box style={{ flex: 1 }}>
-                            <Text size="xs" fw={600} lineClamp={1}>
-                              {tx.itemName}
-                            </Text>
-                            <Text size="11px" c="dimmed">
-                              {tx.userName} •{' '}
-                              {dayjs(tx.createdAt).format('DD MMM, HH:mm')}
-                            </Text>
-                          </Box>
-                          <Group gap={6} wrap="nowrap">
-                            <Badge size="xs" color="teal" variant="light">
-                              {TX_TYPE_LABELS[tx.type] ?? tx.type}
-                            </Badge>
-                            {tx.usageAmount && tx.usageUnit ? (
-                              <Text size="xs" fw={700}>
-                                {Number(tx.usageAmount)} {tx.usageUnit}
-                              </Text>
-                            ) : Number(tx.quantityDelta) !== 0 ? (
-                              <Text
-                                size="xs"
-                                fw={700}
-                                c={
-                                  Number(tx.quantityDelta) > 0
-                                    ? 'teal.7'
-                                    : 'red.7'
-                                }
-                              >
-                                {Number(tx.quantityDelta) > 0 ? '+' : ''}
-                                {Number(tx.quantityDelta)} {tx.unit}
-                              </Text>
-                            ) : null}
-                          </Group>
-                        </Group>
-                      </Card>
-                    ))}
-                  </Stack>
-                )}
-              </Stack>
-            </Card>
-          </GridCol>
-        </Grid>
+        <DashboardPanels
+          lowStockRows={lowStockRows}
+          lowStockCount={lowStockCount}
+          recentTxRows={recentTxRows.map((tx) => ({
+            ...tx,
+            createdAt: tx.createdAt.toISOString(),
+          }))}
+        />
       </Stack>
     </Container>
   );
