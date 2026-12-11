@@ -29,7 +29,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (flushRes.sentCount === 0) {
-        await syncCatalog();
+        await syncCatalog(false);
       }
     };
 

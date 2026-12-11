@@ -120,9 +120,21 @@ export function applyOptimisticItemUpdate(
   };
 }
 
-export async function syncCatalog(): Promise<boolean> {
+const CATALOG_SYNC_KEY = 'stocklab_last_catalog_sync';
+const CATALOG_SYNC_TTL_MS = 5 * 60 * 1000; // 5 menit
+
+export async function syncCatalog(force = true): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.onLine) return false;
   if (isSyncingCatalog) return false;
+
+  if (!force) {
+    const lastSync = Number(window.localStorage.getItem(CATALOG_SYNC_KEY) ?? '0');
+    const existingCount = await offlineDb.items.count();
+    if (existingCount > 0 && Date.now() - lastSync < CATALOG_SYNC_TTL_MS) {
+      window.localStorage.setItem(CATALOG_SYNC_KEY, String(Date.now()));
+    return true;
+    }
+  }
 
   isSyncingCatalog = true;
   try {
@@ -165,6 +177,7 @@ export async function syncCatalog(): Promise<boolean> {
       }
     );
 
+    window.localStorage.setItem(CATALOG_SYNC_KEY, String(Date.now()));
     return true;
   } catch {
     return false;

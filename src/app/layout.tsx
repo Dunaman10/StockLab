@@ -22,8 +22,9 @@ export const metadata: Metadata = {
   description:
     'Aplikasi manajemen inventaris barang riset berbasis Dual QR Code dan Offline-First PWA untuk Laboratorium BRIN.',
   icons: {
-    icon: '/icons/icon-192x192.png',
-    apple: '/icons/icon-192x192.png',
+    icon: '/icons/brin-icon.png',
+    shortcut: '/icons/brin-icon.png',
+    apple: '/icons/brin-icon.png',
   },
   appleWebApp: {
     capable: true,

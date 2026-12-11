@@ -15,12 +15,11 @@ import {
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
-import { IconAlertCircle, IconFlask, IconLock, IconMail } from '@tabler/icons-react';
+import { IconAlertCircle, IconLock, IconMail } from '@tabler/icons-react';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 
@@ -134,9 +133,14 @@ function LoginFormContent() {
         <Paper radius="md" p="xl" withBorder shadow="sm">
           <Stack gap="lg">
             <Stack gap="xs" align="center">
-              <ThemeIcon size={52} radius="md" variant="light" color="teal">
-                <IconFlask size={28} stroke={1.8} />
-              </ThemeIcon>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icons/brin-icon.png"
+                alt="Logo BRIN"
+                width={56}
+                height={56}
+                style={{ borderRadius: '50%', objectFit: 'contain' }}
+              />
               <Box ta="center">
                 <Title order={2} size="h3">
                   Masuk ke StockLab

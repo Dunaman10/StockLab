@@ -32,7 +32,7 @@ export default async function TransactionsPage() {
       .innerJoin(locations, eq(items.locationId, locations.id))
       .innerJoin(profiles, eq(transactions.userId, profiles.id))
       .orderBy(desc(transactions.createdAt))
-      .limit(500),
+      .limit(200),
     db
       .select({ id: profiles.id, fullName: profiles.fullName })
       .from(profiles)

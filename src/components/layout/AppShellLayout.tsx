@@ -27,7 +27,6 @@ import {
   IconClipboardCheck,
   IconCloudUpload,
   IconFileSpreadsheet,
-  IconFlask,
   IconHistory,
   IconHome,
   IconLayoutDashboard,
@@ -162,9 +161,14 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
       <AppShell.Header px="md" className="no-print">
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="xs" wrap="nowrap">
-            <ThemeIcon size={32} radius="md" variant="light" color="teal">
-              <IconFlask size={18} stroke={2} />
-            </ThemeIcon>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/brin-icon.png"
+              alt="Logo BRIN"
+              width={32}
+              height={32}
+              style={{ borderRadius: '50%', objectFit: 'contain' }}
+            />
             <Box>
               <Text fw={700} size="md" lh={1.1}>
                 StockLab

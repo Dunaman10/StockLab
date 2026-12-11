@@ -25,14 +25,15 @@ function createDbInstance(): PostgresJsDatabase<typeof schema> {
     globalForDb.pgClient ??
     postgres(connectionString, {
       prepare: false,
+      max: 10,
+      idle_timeout: 20,
+      connect_timeout: 10,
     });
 
   const instance = drizzle(client, { schema });
 
-  if (process.env.NODE_ENV !== 'production') {
-    globalForDb.pgClient = client;
-    globalForDb.drizzleDb = instance;
-  }
+  globalForDb.pgClient = client;
+  globalForDb.drizzleDb = instance;
 
   return instance;
 }

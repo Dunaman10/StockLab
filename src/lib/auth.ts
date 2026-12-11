@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
@@ -6,10 +7,10 @@ import { createClient } from '@/lib/supabase/server';
 
 /**
  * Mengambil profil pengguna yang sedang login dari Supabase Auth + tabel `profiles`.
- * Jika user sudah terautentikasi di Supabase Auth tetapi belum memiliki baris di `profiles`,
- * baris baru dibuat otomatis dengan role default `RESEARCHER`.
+ * Dibungkus React `cache()` agar dalam satu render (layout + page) hanya melakukan
+ * 1x pengecekan auth dan 1x query database.
  */
-export async function getCurrentProfile(): Promise<Profile | null> {
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabaseKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -61,7 +62,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
   });
 
   return created ?? null;
-}
+});
 
 /**
  * Memastikan pengguna sudah login (RESEARCHER atau ADMIN).

@@ -206,9 +206,19 @@ export function PrintQrClient({ cabinets, appUrl }: PrintQrClientProps) {
                 }}
               >
                 <Group justify="space-between" w="100%" mb={6}>
-                  <Text size="10px" fw={700} c="teal.7" tt="uppercase">
-                    StockLab • BRIN
-                  </Text>
+                  <Group gap={4} wrap="nowrap">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/icons/brin-icon.png"
+                      alt="BRIN"
+                      width={14}
+                      height={14}
+                      style={{ borderRadius: '50%', objectFit: 'contain' }}
+                    />
+                    <Text size="10px" fw={700} c="teal.7" tt="uppercase">
+                      StockLab • BRIN
+                    </Text>
+                  </Group>
                   <Badge
                     size="xs"
                     variant="outline"

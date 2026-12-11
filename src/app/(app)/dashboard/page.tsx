@@ -57,12 +57,28 @@ export default async function DashboardPage({
 
   const [
     totalItemsRes,
+    lowStockCountRes,
     lowStockRows,
     monthlyTxRes,
     borrowRows,
     recentTxRows,
   ] = await Promise.all([
     db.select({ total: count() }).from(items),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(items)
+      .where(
+        or(
+          and(
+            eq(items.isUncountable, false),
+            lte(items.quantity, items.minStock)
+          ),
+          and(
+            eq(items.isUncountable, true),
+            inArray(items.uncountableStatus, ['SEDIKIT', 'HABIS'])
+          )
+        )
+      ),
     db
       .select({
         id: items.id,
@@ -139,23 +155,6 @@ export default async function DashboardPage({
       .limit(10),
   ]);
 
-  // Hitung total stok menipis (query count terpisah agar akurat meski >20)
-  const [lowStockCountRes] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(items)
-    .where(
-      or(
-        and(
-          eq(items.isUncountable, false),
-          lte(items.quantity, items.minStock)
-        ),
-        and(
-          eq(items.isUncountable, true),
-          inArray(items.uncountableStatus, ['SEDIKIT', 'HABIS'])
-        )
-      )
-    );
-
   // Agregasi alat yang masih dipinjam per (itemId, userId)
   const borrowedMap = new Map<string, BorrowedToolItem>();
   for (const row of borrowRows) {
@@ -186,7 +185,7 @@ export default async function DashboardPage({
   );
 
   const totalItems = Number(totalItemsRes[0]?.total ?? 0);
-  const lowStockCount = Number(lowStockCountRes?.total ?? 0);
+  const lowStockCount = Number(lowStockCountRes[0]?.total ?? 0);
   const monthlyTxCount = Number(monthlyTxRes[0]?.total ?? 0);
 
   return (
