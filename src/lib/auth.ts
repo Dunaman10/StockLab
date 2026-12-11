@@ -1,0 +1,83 @@
+import { eq } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
+import { db } from '@/db';
+import { profiles, type Profile } from '@/db/schema';
+import { createClient } from '@/lib/supabase/server';
+
+/**
+ * Mengambil profil pengguna yang sedang login dari Supabase Auth + tabel `profiles`.
+ * Jika user sudah terautentikasi di Supabase Auth tetapi belum memiliki baris di `profiles`,
+ * baris baru dibuat otomatis dengan role default `RESEARCHER`.
+ */
+export async function getCurrentProfile(): Promise<Profile | null> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return null;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return null;
+  }
+
+  const existing = await db.query.profiles.findFirst({
+    where: eq(profiles.id, user.id),
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const fallbackName =
+    (typeof user.user_metadata?.full_name === 'string' &&
+      user.user_metadata.full_name.trim()) ||
+    user.email?.split('@')[0] ||
+    'Periset Lab';
+
+  await db
+    .insert(profiles)
+    .values({
+      id: user.id,
+      email: user.email ?? `${user.id}@stocklab.local`,
+      fullName: fallbackName,
+      role: 'RESEARCHER',
+    })
+    .onConflictDoNothing();
+
+  const created = await db.query.profiles.findFirst({
+    where: eq(profiles.id, user.id),
+  });
+
+  return created ?? null;
+}
+
+/**
+ * Memastikan pengguna sudah login (RESEARCHER atau ADMIN).
+ * Mengarahkan ke `/login` jika belum terautentikasi.
+ */
+export async function requireProfile(): Promise<Profile> {
+  const profile = await getCurrentProfile();
+  if (!profile) {
+    redirect('/login');
+  }
+  return profile;
+}
+
+/**
+ * Memastikan pengguna memiliki peran `ADMIN`.
+ * Mengarahkan ke `/login` jika belum login, atau `/dashboard?error=forbidden` jika bukan ADMIN.
+ */
+export async function requireAdmin(): Promise<Profile> {
+  const profile = await requireProfile();
+  if (profile.role !== 'ADMIN') {
+    redirect('/dashboard?error=forbidden');
+  }
+  return profile;
+}
