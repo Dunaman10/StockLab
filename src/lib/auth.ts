@@ -24,17 +24,43 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
 
-  if (error || !user) {
-    return null;
+  // Gunakan getClaims() (verifikasi JWT lokal/JWKS <1ms) untuk menghindari
+  // roundtrip HTTPS berulang ke Supabase Auth pada setiap navigasi halaman.
+  let userId: string | null = null;
+  let userEmail: string | undefined;
+  let userFullName: string | undefined;
+
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  if (!claimsError && claimsData?.claims?.sub) {
+    userId = claimsData.claims.sub;
+    userEmail =
+      typeof claimsData.claims.email === 'string'
+        ? claimsData.claims.email
+        : undefined;
+    const meta = claimsData.claims.user_metadata as
+      | Record<string, unknown>
+      | undefined;
+    if (typeof meta?.full_name === 'string') {
+      userFullName = meta.full_name;
+    }
+  } else {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
+    }
+    userId = user.id;
+    userEmail = user.email;
+    if (typeof user.user_metadata?.full_name === 'string') {
+      userFullName = user.user_metadata.full_name;
+    }
   }
 
   const existing = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id),
+    where: eq(profiles.id, userId),
   });
 
   if (existing) {
@@ -42,23 +68,22 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   }
 
   const fallbackName =
-    (typeof user.user_metadata?.full_name === 'string' &&
-      user.user_metadata.full_name.trim()) ||
-    user.email?.split('@')[0] ||
+    (userFullName && userFullName.trim()) ||
+    userEmail?.split('@')[0] ||
     'Periset Lab';
 
   await db
     .insert(profiles)
     .values({
-      id: user.id,
-      email: user.email ?? `${user.id}@stocklab.local`,
+      id: userId,
+      email: userEmail ?? `${userId}@stocklab.local`,
       fullName: fallbackName,
       role: 'RESEARCHER',
     })
     .onConflictDoNothing();
 
   const created = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id),
+    where: eq(profiles.id, userId),
   });
 
   return created ?? null;

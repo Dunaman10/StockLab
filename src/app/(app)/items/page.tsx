@@ -16,7 +16,7 @@ export default async function ItemsPage() {
       .select()
       .from(locations)
       .orderBy(asc(locations.qrCode), asc(locations.name)),
-    db.select().from(items).orderBy(asc(items.name)),
+    db.select().from(items).orderBy(asc(items.name)).limit(50),
   ]);
 
   const locById = new Map(allLocations.map((l) => [l.id, l]));
