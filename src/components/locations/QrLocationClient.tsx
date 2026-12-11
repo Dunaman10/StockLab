@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Anchor,
   Badge,
@@ -32,6 +32,7 @@ import {
   type ActionableItem,
   type LocationOption,
 } from '@/components/transactions/QuickActionDrawer';
+import { offlineDb } from '@/lib/offline-db';
 
 export interface QrLocationInfo {
   id: string;
@@ -89,12 +90,42 @@ export function QrLocationClient({
   initialItems,
   locationOptions,
 }: QrLocationClientProps) {
-  const router = useRouter();
   const [search, setSearch] = useState('');
-  const [items, setItems] = useState<ActionableItem[]>(initialItems);
   const [selectedItem, setSelectedItem] = useState<ActionableItem | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false);
+
+  const locationIds = useMemo(
+    () => [location.id, ...drawers.map((d) => d.id)],
+    [location.id, drawers]
+  );
+
+  const locationNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    map.set(location.id, location.name);
+    for (const d of drawers) {
+      map.set(d.id, d.name);
+    }
+    return map;
+  }, [location.id, location.name, drawers]);
+
+  const dexieItems = useLiveQuery(async () => {
+    const rows = await offlineDb.items
+      .where('locationId')
+      .anyOf(locationIds)
+      .sortBy('name');
+    return rows;
+  }, [locationIds]);
+
+  const items: ActionableItem[] = useMemo(() => {
+    if (dexieItems && dexieItems.length > 0) {
+      return dexieItems.map((row) => ({
+        ...row,
+        locationName: locationNameMap.get(row.locationId) ?? location.name,
+      }));
+    }
+    return initialItems;
+  }, [dexieItems, initialItems, locationNameMap, location.name]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -112,17 +143,8 @@ export function QrLocationClient({
     openDrawer();
   };
 
-  const handleSuccess = (updated: ActionableItem | null, actionType: string) => {
-    if (updated) {
-      if (actionType === 'TRANSFER' && updated.locationId !== location.id) {
-        setItems((prev) => prev.filter((i) => i.id !== updated.id));
-      } else {
-        setItems((prev) =>
-          prev.map((i) => (i.id === updated.id ? updated : i))
-        );
-      }
-    }
-    router.refresh();
+  const handleSuccess = () => {
+    // Dexie useLiveQuery otomatis memperbarui daftar item secara reaktif
   };
 
   return (

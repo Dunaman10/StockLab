@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Alert,
   AppShell,
   Avatar,
   Badge,
@@ -19,9 +21,11 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import {
   IconBox,
   IconClipboardCheck,
+  IconCloudUpload,
   IconFileSpreadsheet,
   IconFlask,
   IconHistory,
@@ -33,7 +37,11 @@ import {
   IconWifi,
   IconWifiOff,
 } from '@tabler/icons-react';
+import { InstallBanner } from '@/components/offline/InstallBanner';
+import { SyncProvider } from '@/components/offline/SyncProvider';
+import { offlineDb } from '@/lib/offline-db';
 import { createClient } from '@/lib/supabase/client';
+import { flushPendingTransactions } from '@/lib/sync-manager';
 
 export interface AppShellProfile {
   fullName: string;
@@ -77,6 +85,36 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   const pathname = usePathname();
   const network = useNetwork();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [flushing, setFlushing] = useState(false);
+
+  const pendingCount = useLiveQuery(
+    () => offlineDb.pendingTransactions.count(),
+    [],
+    0
+  );
+
+  const handleManualFlush = async () => {
+    if (flushing) return;
+    setFlushing(true);
+    try {
+      const res = await flushPendingTransactions(true);
+      if (res.sentCount > 0) {
+        notifications.show({
+          title: 'Sinkronisasi Berhasil',
+          message: `${res.sentCount} transaksi terkirim ke server.`,
+          color: 'teal',
+        });
+      } else if (res.failedCount > 0) {
+        notifications.show({
+          title: 'Ada Transaksi Gagal',
+          message: `${res.failedCount} transaksi ditolak server. Periksa stok/data.`,
+          color: 'red',
+        });
+      }
+    } finally {
+      setFlushing(false);
+    }
+  };
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -111,6 +149,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   };
 
   return (
+    <SyncProvider>
     <AppShell
       header={{ height: 56 }}
       navbar={{
@@ -237,6 +276,45 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
         pb={{ base: 92, sm: 'md' }}
         bg="var(--mantine-color-gray-0)"
       >
+        {(!network.online || pendingCount > 0) && (
+          <Alert
+            color={network.online ? 'blue' : 'orange'}
+            variant="light"
+            mb="sm"
+            py="xs"
+            className="no-print"
+            icon={
+              network.online ? (
+                <IconCloudUpload size={18} />
+              ) : (
+                <IconWifiOff size={18} />
+              )
+            }
+          >
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Text size="xs" fw={600}>
+                {!network.online
+                  ? pendingCount > 0
+                    ? `Mode Offline • ${pendingCount} transaksi menunggu sinyal`
+                    : 'Mode Offline • Membaca dari cache HP'
+                  : `${pendingCount} transaksi belum terkirim`}
+              </Text>
+              {network.online && pendingCount > 0 && (
+                <Button
+                  size="xs"
+                  variant="filled"
+                  color="teal"
+                  loading={flushing}
+                  onClick={handleManualFlush}
+                >
+                  Kirim Sekarang
+                </Button>
+              )}
+            </Group>
+          </Alert>
+        )}
+
+        <InstallBanner />
         {children}
       </AppShell.Main>
 
@@ -326,6 +404,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
         </Group>
       </Paper>
     </AppShell>
+    </SyncProvider>
   );
 }
 

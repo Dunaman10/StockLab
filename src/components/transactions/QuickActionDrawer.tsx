@@ -24,6 +24,7 @@ import {
   IconMinus,
   IconPlus,
 } from '@tabler/icons-react';
+import { submitTransactionOfflineAware } from '@/lib/sync-manager';
 import { getCompatibleUnits } from '@/lib/units';
 
 export interface ActionableItem {
@@ -162,44 +163,75 @@ function QuickActionDrawerContent({
   ) => {
     setSubmitting(true);
     try {
-      const res = await fetch('/api/transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clientTxId: crypto.randomUUID(),
-          itemId: item.id,
-          ...payload,
-        }),
+      const result = await submitTransactionOfflineAware({
+        itemId: item.id,
+        type: payload.type as
+          | 'IN'
+          | 'OUT_USE'
+          | 'BORROW'
+          | 'RETURN'
+          | 'OPEN_BOTTLE'
+          | 'FINISH_BOTTLE'
+          | 'TRANSFER'
+          | 'OPNAME_ADJUST',
+        quantityDelta:
+          typeof payload.quantityDelta === 'number'
+            ? payload.quantityDelta
+            : undefined,
+        usageAmount:
+          typeof payload.usageAmount === 'number' ? payload.usageAmount : null,
+        usageUnit:
+          typeof payload.usageUnit === 'string' ? payload.usageUnit : null,
+        toLocationId:
+          typeof payload.toLocationId === 'string'
+            ? payload.toLocationId
+            : null,
+        uncountableStatus:
+          (payload.uncountableStatus as 'TERSEDIA' | 'SEDIKIT' | 'HABIS' | null) ??
+          null,
+        researchActivity:
+          typeof payload.researchActivity === 'string'
+            ? payload.researchActivity
+            : null,
+        notes: typeof payload.notes === 'string' ? payload.notes : null,
       });
-      const json = await res.json();
-      if (!res.ok) {
+
+      if (result.queued) {
         notifications.show({
-          title: 'Gagal menyimpan',
-          message: json.error ?? 'Terjadi kesalahan saat mencatat transaksi.',
-          color: 'red',
+          title: 'Antrean Offline',
+          message: 'Tersimpan di HP — otomatis terkirim saat sinyal kembali.',
+          color: 'orange',
         });
-        return;
+      } else {
+        notifications.show({
+          title: 'Tersimpan',
+          message: successMsg,
+          color: 'teal',
+        });
       }
 
-      notifications.show({
-        title: 'Tersimpan',
-        message: successMsg,
-        color: 'teal',
-      });
-
-      const updated: ActionableItem | null = json.item
+      const updated: ActionableItem | null = result.item
         ? {
             ...item,
-            locationId: json.item.locationId,
-            quantity: json.item.quantity,
-            openRemaining: json.item.openRemaining,
-            conditionStatus: json.item.conditionStatus,
-            uncountableStatus: json.item.uncountableStatus,
+            locationId: result.item.locationId,
+            quantity: result.item.quantity,
+            openRemaining: result.item.openRemaining,
+            conditionStatus: result.item.conditionStatus,
+            uncountableStatus: result.item.uncountableStatus,
           }
         : null;
 
       onSuccess(updated, String(payload.type));
       onClose();
+    } catch (err) {
+      notifications.show({
+        title: 'Gagal menyimpan',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Terjadi kesalahan saat mencatat transaksi.',
+        color: 'red',
+      });
     } finally {
       setSubmitting(false);
     }

@@ -21,6 +21,10 @@ export const metadata: Metadata = {
   title: 'StockLab — Sistem Inventaris Laboratorium Riset BRIN',
   description:
     'Aplikasi manajemen inventaris barang riset berbasis Dual QR Code dan Offline-First PWA untuk Laboratorium BRIN.',
+  icons: {
+    icon: '/icons/icon-192x192.png',
+    apple: '/icons/icon-192x192.png',
+  },
   appleWebApp: {
     capable: true,
     title: 'StockLab',

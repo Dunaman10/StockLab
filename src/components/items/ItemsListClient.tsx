@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Badge,
   Box,
@@ -21,6 +21,7 @@ import {
   type ActionableItem,
   type LocationOption,
 } from '@/components/transactions/QuickActionDrawer';
+import { offlineDb } from '@/lib/offline-db';
 
 interface ItemsListClientProps {
   initialItems: ActionableItem[];
@@ -31,13 +32,28 @@ export function ItemsListClient({
   initialItems,
   locationOptions,
 }: ItemsListClientProps) {
-  const router = useRouter();
-  const [items, setItems] = useState<ActionableItem[]>(initialItems);
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<ActionableItem | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false);
+
+  const locationLabelMap = useMemo(
+    () => new Map(locationOptions.map((o) => [o.value, o.label])),
+    [locationOptions]
+  );
+
+  const dexieItems = useLiveQuery(() => offlineDb.items.orderBy('name').toArray(), []);
+
+  const items: ActionableItem[] = useMemo(() => {
+    if (dexieItems && dexieItems.length > 0) {
+      return dexieItems.map((row) => ({
+        ...row,
+        locationName: locationLabelMap.get(row.locationId) ?? '-',
+      }));
+    }
+    return initialItems;
+  }, [dexieItems, initialItems, locationLabelMap]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -52,18 +68,8 @@ export function ItemsListClient({
     });
   }, [items, search, locationFilter]);
 
-  const handleSuccess = (updated: ActionableItem | null) => {
-    if (updated) {
-      const targetLabel =
-        locationOptions.find((l) => l.value === updated.locationId)?.label ??
-        updated.locationName;
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === updated.id ? { ...updated, locationName: targetLabel } : i
-        )
-      );
-    }
-    router.refresh();
+  const handleSuccess = () => {
+    // Dexie useLiveQuery otomatis memperbarui daftar item
   };
 
   return (

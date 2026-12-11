@@ -20,6 +20,8 @@
     "@supabase/supabase-js": "^2.120.0",
     "@tabler/icons-react": "^3.57.0",
     "dayjs": "^1.11.23",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "html5-qrcode": "^2.3.9",
