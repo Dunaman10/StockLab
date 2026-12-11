@@ -214,15 +214,11 @@ export default async function DashboardPage({
                 QR.
               </Text>
             </Box>
-            <Button
-              component={Link}
-              href="/scan"
-              size="md"
-              h={44}
-              leftSection={<IconQrcode size={18} />}
-            >
-              Scan QR Sekarang
-            </Button>
+            <Link href="/scan" style={{ textDecoration: 'none' }}>
+              <Button size="md" h={44} leftSection={<IconQrcode size={18} />}>
+                Scan QR Sekarang
+              </Button>
+            </Link>
           </Group>
         </Card>
 
@@ -336,31 +332,29 @@ export default async function DashboardPage({
                 ) : (
                   <Stack gap={6}>
                     {lowStockRows.map((item) => (
-                      <Card
+                      <Link
                         key={item.id}
-                        component={Link}
                         href={`/q/${encodeURIComponent(item.qrCode)}`}
-                        p="xs"
-                        radius="sm"
-                        bg="red.0"
                         style={{ textDecoration: 'none' }}
                       >
-                        <Group justify="space-between" wrap="nowrap">
-                          <Box style={{ flex: 1 }}>
-                            <Text size="xs" fw={700} c="dark.9" lineClamp={1}>
-                              {item.name}
-                            </Text>
-                            <Text size="11px" c="dimmed">
-                              {item.locationName}
-                            </Text>
-                          </Box>
-                          <Badge color="red" size="sm" variant="filled">
-                            {item.isUncountable
-                              ? item.uncountableStatus
-                              : `${Number(item.quantity)} ${item.unit}`}
-                          </Badge>
-                        </Group>
-                      </Card>
+                        <Card p="xs" radius="sm" bg="red.0">
+                          <Group justify="space-between" wrap="nowrap">
+                            <Box style={{ flex: 1 }}>
+                              <Text size="xs" fw={700} c="dark.9" lineClamp={1}>
+                                {item.name}
+                              </Text>
+                              <Text size="11px" c="dimmed">
+                                {item.locationName}
+                              </Text>
+                            </Box>
+                            <Badge color="red" size="sm" variant="filled">
+                              {item.isUncountable
+                                ? item.uncountableStatus
+                                : `${Number(item.quantity)} ${item.unit}`}
+                            </Badge>
+                          </Group>
+                        </Card>
+                      </Link>
                     ))}
                   </Stack>
                 )}
@@ -381,14 +375,11 @@ export default async function DashboardPage({
                       Aktivitas Terbaru
                     </Text>
                   </Group>
-                  <Button
-                    component={Link}
-                    href="/transactions"
-                    size="xs"
-                    variant="subtle"
-                  >
-                    Lihat Semua
-                  </Button>
+                  <Link href="/transactions" style={{ textDecoration: 'none' }}>
+                    <Button size="xs" variant="subtle">
+                      Lihat Semua
+                    </Button>
+                  </Link>
                 </Group>
 
                 {recentTxRows.length === 0 ? (

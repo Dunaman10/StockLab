@@ -46,23 +46,20 @@ export default async function QrLocationPage({
               di sistem StockLab.
             </Text>
             <Group gap="xs">
-              <Button
-                component={Link}
-                href="/scan"
-                leftSection={<IconQrcode size={16} />}
-                h={44}
-              >
-                Scan Ulang
-              </Button>
-              <Button
-                component={Link}
-                href="/locations"
-                variant="light"
-                leftSection={<IconMapPin size={16} />}
-                h={44}
-              >
-                Lihat Daftar Lokasi
-              </Button>
+              <Link href="/scan" style={{ textDecoration: 'none' }}>
+                <Button leftSection={<IconQrcode size={16} />} h={44}>
+                  Scan Ulang
+                </Button>
+              </Link>
+              <Link href="/locations" style={{ textDecoration: 'none' }}>
+                <Button
+                  variant="light"
+                  leftSection={<IconMapPin size={16} />}
+                  h={44}
+                >
+                  Lihat Daftar Lokasi
+                </Button>
+              </Link>
             </Group>
           </Stack>
         </Card>

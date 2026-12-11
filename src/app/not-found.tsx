@@ -26,14 +26,11 @@ export default function NotFound() {
             <Text size="sm" c="dimmed">
               Maaf, halaman atau rute yang Anda buka tidak tersedia di StockLab.
             </Text>
-            <Button
-              component={Link}
-              href="/dashboard"
-              leftSection={<IconHome size={16} />}
-              h={44}
-            >
-              Kembali ke Beranda
-            </Button>
+            <Link href="/dashboard" style={{ textDecoration: 'none' }}>
+              <Button leftSection={<IconHome size={16} />} h={44}>
+                Kembali ke Beranda
+              </Button>
+            </Link>
           </Stack>
         </Paper>
       </Container>
