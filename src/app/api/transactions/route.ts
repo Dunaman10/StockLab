@@ -109,6 +109,20 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    input.type !== 'IN' &&
+    input.type !== 'OPNAME_ADJUST' &&
+    profile.role !== 'RESEARCHER'
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          'Hanya Periset yang dapat meminjam, mengembalikan, atau menggunakan barang. Admin bertugas mengelola master data, audit, dan rekap.',
+      },
+      { status: 403 }
+    );
+  }
+
   // Idempotency check: jika clientTxId sudah pernah diproses, langsung kembalikan 200 OK
   const existingTx = await db.query.transactions.findFirst({
     where: eq(transactions.clientTxId, clientTxId),

@@ -27,6 +27,7 @@ import {
   type BorrowedToolItem,
 } from '@/components/dashboard/BorrowedToolsCard';
 import { DashboardPanels } from '@/components/dashboard/DashboardPanels';
+import { QuickGuideBanner } from '@/components/dashboard/QuickGuideBanner';
 import { db } from '@/db';
 import { items, locations, profiles, transactions } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
@@ -208,6 +209,8 @@ export default async function DashboardPage({
           </Group>
         </Card>
 
+        <QuickGuideBanner isAdmin={isAdmin} />
+
         {/* 4 Kartu KPI */}
         <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
           <Card p="md" radius="md">
@@ -286,10 +289,11 @@ export default async function DashboardPage({
           initialTools={activeBorrowedTools}
           title={
             isAdmin
-              ? 'Alat Sedang Dipinjam (Semua Periset)'
+              ? 'Alat Sedang Dipinjam (Monitoring Periset)'
               : 'Alat yang Sedang Saya Pinjam'
           }
           showBorrower={isAdmin}
+          canReturn={!isAdmin}
         />
 
         <DashboardPanels

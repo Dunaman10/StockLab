@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -19,7 +20,12 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconCheck, IconClipboardCheck } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconClipboardCheck,
+  IconInfoCircle,
+  IconSearch,
+} from '@tabler/icons-react';
 import { syncCatalog } from '@/lib/sync-manager';
 
 export interface OpnameItemRow {
@@ -59,13 +65,19 @@ export function OpnameClient({
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(
     locationOptions[0]?.value ?? null
   );
+  const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState<Record<string, OpnameDraft>>({});
   const [saving, setSaving] = useState(false);
 
   const locationItems = useMemo(() => {
     if (!selectedLocationId) return [];
-    return allItems.filter((i) => i.locationId === selectedLocationId);
-  }, [allItems, selectedLocationId]);
+    const q = search.trim().toLowerCase();
+    return allItems.filter((i) => {
+      if (i.locationId !== selectedLocationId) return false;
+      if (!q) return true;
+      return i.name.toLowerCase().includes(q);
+    });
+  }, [allItems, selectedLocationId, search]);
 
   const getDraft = (item: OpnameItemRow): OpnameDraft => {
     return (
@@ -178,31 +190,180 @@ export function OpnameClient({
           </Button>
         </Group>
 
+        <Alert
+          color="teal"
+          variant="light"
+          icon={<IconInfoCircle size={18} />}
+        >
+          <Text size="xs">
+            <Text span fw={700}>
+              Cara Stock Opname:
+            </Text>{' '}
+            1. Pilih Lemari/Laci → 2. Ubah angka{' '}
+            <Text span fw={700}>
+              Stok Fisik
+            </Text>{' '}
+            jika berbeda dengan rak → 3. Pilih alasan & klik{' '}
+            <Text span fw={700}>
+              Simpan Hasil Opname
+            </Text>
+            .
+          </Text>
+        </Alert>
+
         <Card p="md" radius="md">
           <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
-            <Select
-              label="Pilih Lemari / Laci yang Dicek"
-              searchable
-              data={locationOptions}
-              value={selectedLocationId}
-              onChange={(val) => {
-                setSelectedLocationId(val);
-                setDrafts({});
-              }}
-              w={{ base: '100%', sm: 360 }}
-            />
+            <Group gap="xs" wrap="wrap" style={{ flex: 1 }}>
+              <Select
+                label="Pilih Lemari / Laci yang Dicek"
+                searchable
+                data={locationOptions}
+                value={selectedLocationId}
+                onChange={(val) => {
+                  setSelectedLocationId(val);
+                  setDrafts({});
+                }}
+                w={{ base: '100%', sm: 280 }}
+              />
+              <TextInput
+                label="Cari Barang"
+                placeholder="Ketik nama barang..."
+                leftSection={<IconSearch size={16} />}
+                value={search}
+                onChange={(e) => setSearch(e.currentTarget.value)}
+                w={{ base: '100%', sm: 240 }}
+              />
+            </Group>
 
             <Group gap="xs">
               <IconClipboardCheck size={18} color="var(--mantine-color-teal-6)" />
               <Text size="sm" fw={600}>
-                {locationItems.length} item di lokasi • {discrepancies.length}{' '}
-                berselisih
+                {locationItems.length} item • {discrepancies.length} berselisih
               </Text>
             </Group>
           </Group>
         </Card>
 
-        <Card p={0} radius="md" style={{ overflowX: 'auto' }}>
+        {/* Tampilan Mobile: Kartu besar mudah diisi */}
+        <Stack gap="xs" hiddenFrom="sm">
+          {locationItems.length === 0 ? (
+            <Card p="lg" ta="center">
+              <Text size="sm" c="dimmed">
+                Tidak ada barang yang cocok di lokasi ini.
+              </Text>
+            </Card>
+          ) : (
+            locationItems.map((item) => {
+              const draft = getDraft(item);
+              const systemQty = Number(item.quantity);
+              const diff = item.isUncountable
+                ? draft.uncountableStatus !==
+                  (item.uncountableStatus ?? 'TERSEDIA')
+                  ? 1
+                  : 0
+                : draft.physicalQuantity - systemQty;
+
+              return (
+                <Card key={item.id} p="md" radius="md">
+                  <Stack gap="xs">
+                    <Group justify="space-between" align="flex-start">
+                      <Text size="sm" fw={700} style={{ flex: 1 }}>
+                        {item.name}
+                      </Text>
+                      <Badge
+                        color={
+                          diff > 0 ? 'teal' : diff < 0 ? 'red' : 'gray'
+                        }
+                        variant={diff === 0 ? 'light' : 'filled'}
+                      >
+                        {item.isUncountable
+                          ? diff !== 0
+                            ? 'Berubah'
+                            : 'Sama'
+                          : `Selisih: ${diff > 0 ? `+${diff}` : diff}`}
+                      </Badge>
+                    </Group>
+
+                    <Text size="xs" c="dimmed">
+                      Stok Sistem:{' '}
+                      <Text span fw={700}>
+                        {item.isUncountable
+                          ? item.uncountableStatus ?? 'TERSEDIA'
+                          : `${systemQty} ${item.unit}`}
+                      </Text>
+                    </Text>
+
+                    {item.isUncountable ? (
+                      <SegmentedControl
+                        fullWidth
+                        size="sm"
+                        value={draft.uncountableStatus}
+                        onChange={(val) =>
+                          updateDraft(item, {
+                            uncountableStatus: val as
+                              | 'TERSEDIA'
+                              | 'SEDIKIT'
+                              | 'HABIS',
+                          })
+                        }
+                        data={[
+                          { label: 'Tersedia', value: 'TERSEDIA' },
+                          { label: 'Sedikit', value: 'SEDIKIT' },
+                          { label: 'Habis', value: 'HABIS' },
+                        ]}
+                      />
+                    ) : (
+                      <NumberInput
+                        label="Stok Fisik di Rak"
+                        size="md"
+                        min={0}
+                        decimalScale={2}
+                        value={draft.physicalQuantity}
+                        onChange={(val) =>
+                          updateDraft(item, {
+                            physicalQuantity:
+                              typeof val === 'number' ? val : 0,
+                          })
+                        }
+                      />
+                    )}
+
+                    {diff !== 0 && (
+                      <Stack gap={6}>
+                        <Select
+                          label="Alasan Penyesuaian"
+                          size="sm"
+                          data={REASON_PRESETS}
+                          value={draft.reasonPreset}
+                          onChange={(val) =>
+                            updateDraft(item, {
+                              reasonPreset: val ?? 'Lupa dicatat',
+                            })
+                          }
+                        />
+                        {draft.reasonPreset === 'Lainnya (ketik manual)' && (
+                          <TextInput
+                            size="sm"
+                            placeholder="Ketik alasan..."
+                            value={draft.customReason}
+                            onChange={(e) =>
+                              updateDraft(item, {
+                                customReason: e.currentTarget.value,
+                              })
+                            }
+                          />
+                        )}
+                      </Stack>
+                    )}
+                  </Stack>
+                </Card>
+              );
+            })
+          )}
+        </Stack>
+
+        {/* Tampilan Desktop: Tabel Padat */}
+        <Card p={0} radius="md" visibleFrom="sm" style={{ overflowX: 'auto' }}>
           <Table striped highlightOnHover verticalSpacing="sm" miw={720}>
             <Table.Thead>
               <Table.Tr>

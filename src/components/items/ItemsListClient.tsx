@@ -9,10 +9,12 @@ import {
   Badge,
   Box,
   Button,
+  Card,
   Container,
   Group,
   Modal,
   NumberInput,
+  Pagination,
   Select,
   SimpleGrid,
   Stack,
@@ -306,6 +308,99 @@ export function ItemsListClient({
           />
         </SimpleGrid>
 
+        {/* Tampilan Mobile: Kartu sentuh besar */}
+        <Stack gap="xs" hiddenFrom="sm">
+          {paginatedRecords.length === 0 ? (
+            <Card p="lg" ta="center">
+              <Text size="sm" c="dimmed">
+                Tidak ada barang yang cocok.
+              </Text>
+            </Card>
+          ) : (
+            paginatedRecords.map((item) => {
+              const qtyNum = Number(item.quantity);
+              const isLow =
+                !item.isUncountable && qtyNum <= Number(item.minStock);
+
+              return (
+                <Card
+                  key={item.id}
+                  p="sm"
+                  radius="md"
+                  onClick={() => {
+                    if (isAdmin) {
+                      handleOpenEdit(item);
+                    } else {
+                      setSelectedItem(item);
+                      openDrawer();
+                    }
+                  }}
+                  style={{ cursor: 'pointer', minHeight: 64 }}
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Box style={{ flex: 1 }}>
+                      <Text size="sm" fw={700} lh={1.3}>
+                        {item.name}
+                      </Text>
+                      <Group gap={6} mt={4} wrap="wrap">
+                        <Badge size="xs" color="cyan" variant="light">
+                          {item.locationName}
+                        </Badge>
+                        <Badge
+                          size="xs"
+                          color={
+                            item.conditionStatus === 'HABIS'
+                              ? 'red'
+                              : item.conditionStatus === 'TERBUKA'
+                                ? 'blue'
+                                : 'teal'
+                          }
+                          variant="outline"
+                        >
+                          {item.conditionStatus}
+                        </Badge>
+                        {item.ownerLabel !== 'Umum Lab' && (
+                          <Badge size="xs" color="yellow" variant="filled">
+                            Milik: {item.ownerLabel}
+                          </Badge>
+                        )}
+                      </Group>
+                    </Box>
+
+                    <Box ta="right" style={{ flexShrink: 0 }}>
+                      {item.isUncountable ? (
+                        <Badge
+                          color={
+                            item.uncountableStatus === 'HABIS' ? 'red' : 'teal'
+                          }
+                        >
+                          {item.uncountableStatus ?? 'TERSEDIA'}
+                        </Badge>
+                      ) : (
+                        <Text fw={800} size="md" c={isLow ? 'red.7' : 'teal.7'}>
+                          {qtyNum} {item.unit}
+                        </Text>
+                      )}
+                    </Box>
+                  </Group>
+                </Card>
+              );
+            })
+          )}
+          {filtered.length > PAGE_SIZE && (
+            <Group justify="center" mt="xs">
+              <Pagination
+                total={Math.ceil(filtered.length / PAGE_SIZE)}
+                value={page}
+                onChange={setPage}
+                size="sm"
+              />
+            </Group>
+          )}
+        </Stack>
+
+        {/* Tampilan Desktop: DataTable padat */}
+        <Box visibleFrom="sm">
         <DataTable
           withTableBorder
           borderRadius="md"
@@ -322,8 +417,12 @@ export function ItemsListClient({
             `${from}–${to} dari ${totalRecords} barang`
           }
           onRowClick={({ record }) => {
-            setSelectedItem(record);
-            openDrawer();
+            if (isAdmin) {
+              handleOpenEdit(record);
+            } else {
+              setSelectedItem(record);
+              openDrawer();
+            }
           }}
           columns={[
             {
@@ -429,19 +528,21 @@ export function ItemsListClient({
                   wrap="nowrap"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Tooltip label="Catat Pemakaian / Pindah">
-                    <ActionIcon
-                      variant="light"
-                      color="teal"
-                      onClick={() => {
-                        setSelectedItem(item);
-                        openDrawer();
-                      }}
-                      aria-label={`Aksi ${item.name}`}
-                    >
-                      <IconBolt size={16} />
-                    </ActionIcon>
-                  </Tooltip>
+                  {!isAdmin && (
+                    <Tooltip label="Catat Pemakaian / Pinjam">
+                      <ActionIcon
+                        variant="light"
+                        color="teal"
+                        onClick={() => {
+                          setSelectedItem(item);
+                          openDrawer();
+                        }}
+                        aria-label={`Aksi ${item.name}`}
+                      >
+                        <IconBolt size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
                   {isAdmin && (
                     <Tooltip label="Edit Master Barang">
                       <ActionIcon
@@ -459,6 +560,7 @@ export function ItemsListClient({
             },
           ]}
         />
+        </Box>
       </Stack>
 
       <QuickActionDrawer

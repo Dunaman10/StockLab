@@ -27,7 +27,7 @@ export default async function QrLocationPage({
 }: {
   params: Promise<{ code: string }>;
 }) {
-  await requireProfile();
+  const profile = await requireProfile();
   const { code } = await params;
   const decodedCode = decodeURIComponent(code).trim();
 
@@ -181,6 +181,7 @@ export default async function QrLocationPage({
       drawers={drawers}
       initialItems={locationItems}
       locationOptions={locationOptions}
+      isAdmin={profile.role === 'ADMIN'}
     />
   );
 }

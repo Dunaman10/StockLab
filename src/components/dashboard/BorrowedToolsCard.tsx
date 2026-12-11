@@ -21,12 +21,14 @@ interface BorrowedToolsCardProps {
   initialTools: BorrowedToolItem[];
   title?: string;
   showBorrower?: boolean;
+  canReturn?: boolean;
 }
 
 export function BorrowedToolsCard({
   initialTools,
   title = 'Alat yang Sedang Dipinjam',
   showBorrower = false,
+  canReturn = true,
 }: BorrowedToolsCardProps) {
   const router = useRouter();
   const [tools, setTools] = useState<BorrowedToolItem[]>(initialTools);
@@ -117,17 +119,19 @@ export function BorrowedToolsCard({
                     </Text>
                   </Box>
 
-                  <Button
-                    size="xs"
-                    h={44}
-                    color="teal"
-                    variant="light"
-                    leftSection={<IconArrowBackUp size={16} />}
-                    loading={returningId === tool.itemId}
-                    onClick={() => handleQuickReturn(tool)}
-                  >
-                    Tandai Kembali
-                  </Button>
+                  {canReturn && (
+                    <Button
+                      size="xs"
+                      h={44}
+                      color="teal"
+                      variant="light"
+                      leftSection={<IconArrowBackUp size={16} />}
+                      loading={returningId === tool.itemId}
+                      onClick={() => handleQuickReturn(tool)}
+                    >
+                      Tandai Kembali
+                    </Button>
+                  )}
                 </Group>
               </Card>
             ))}

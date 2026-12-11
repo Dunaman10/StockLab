@@ -55,6 +55,7 @@ interface QrLocationClientProps {
   drawers: QrDrawerSummary[];
   initialItems: ActionableItem[];
   locationOptions: LocationOption[];
+  isAdmin?: boolean;
 }
 
 function getConditionColor(status: ActionableItem['conditionStatus']): string {
@@ -89,6 +90,7 @@ export function QrLocationClient({
   drawers,
   initialItems,
   locationOptions,
+  isAdmin = false,
 }: QrLocationClientProps) {
   const [search, setSearch] = useState('');
   const [selectedItem, setSelectedItem] = useState<ActionableItem | null>(null);
@@ -139,6 +141,7 @@ export function QrLocationClient({
   }, [items, search]);
 
   const handleCardClick = (item: ActionableItem) => {
+    if (isAdmin) return;
     setSelectedItem(item);
     openDrawer();
   };
@@ -184,7 +187,9 @@ export function QrLocationClient({
                 {location.name}
               </Title>
               <Text size="xs" c="dimmed" mt={2}>
-                Ketuk barang untuk catat pemakaian cepat • {items.length} item
+                {isAdmin
+                  ? `Mode Admin (lihat daftar barang) • ${items.length} item`
+                  : `Ketuk barang untuk catat pemakaian cepat • ${items.length} item`}
               </Text>
             </Box>
 
