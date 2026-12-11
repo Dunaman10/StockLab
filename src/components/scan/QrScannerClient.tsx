@@ -57,16 +57,26 @@ export function QrScannerClient() {
 
   const stopScanner = useCallback(async () => {
     const instance = scannerRef.current;
-    if (!instance) return;
-    try {
-      if (instance.isScanning) {
-        await instance.stop();
+    if (instance) {
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        instance.clear();
+      } catch {
+        // Abaikan error cleanup kamera saat berpindah halaman
+      } finally {
+        scannerRef.current = null;
       }
-      instance.clear();
-    } catch {
-      // Abaikan error cleanup kamera saat berpindah halaman
-    } finally {
-      scannerRef.current = null;
+    }
+
+    // Pastikan seluruh track kamera benar-benar dimatikan agar lampu kamera mati
+    const container = document.getElementById(scannerId);
+    const videoEl = container?.querySelector('video');
+    const stream = videoEl?.srcObject as MediaStream | null | undefined;
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      if (videoEl) videoEl.srcObject = null;
     }
   }, []);
 
@@ -138,8 +148,23 @@ export function QrScannerClient() {
       void startScanner();
     }, 150);
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void stopScanner();
+      }
+    };
+
+    const handlePageHide = () => {
+      void stopScanner();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
     return () => {
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
       void stopScanner();
     };
   }, [startScanner, stopScanner]);
