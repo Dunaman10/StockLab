@@ -1,4 +1,22 @@
-import { PlaceholderPage } from '@/components/common/PlaceholderPage';
+import Link from 'next/link';
+import { asc, count, eq, ilike, inArray } from 'drizzle-orm';
+import {
+  Button,
+  Card,
+  Container,
+  Group,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { IconMapPin, IconQrcode } from '@tabler/icons-react';
+import {
+  QrLocationClient,
+  type QrDrawerSummary,
+  type QrItemSummary,
+} from '@/components/locations/QrLocationClient';
+import { db } from '@/db';
+import { items, locations } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
 
 export default async function QrLocationPage({
@@ -8,12 +26,153 @@ export default async function QrLocationPage({
 }) {
   await requireProfile();
   const { code } = await params;
+  const decodedCode = decodeURIComponent(code).trim();
+
+  const location = await db.query.locations.findFirst({
+    where: ilike(locations.qrCode, decodedCode),
+  });
+
+  if (!location) {
+    return (
+      <Container size="sm" px={0}>
+        <Card p="xl" ta="center">
+          <Stack gap="md" align="center">
+            <Title order={3}>Lokasi QR Tidak Ditemukan</Title>
+            <Text size="sm" c="dimmed">
+              Kode QR <Text span fw={700}>{decodedCode}</Text> belum terdaftar
+              di sistem StockLab.
+            </Text>
+            <Group gap="xs">
+              <Button
+                component={Link}
+                href="/scan"
+                leftSection={<IconQrcode size={16} />}
+                h={44}
+              >
+                Scan Ulang
+              </Button>
+              <Button
+                component={Link}
+                href="/locations"
+                variant="light"
+                leftSection={<IconMapPin size={16} />}
+                h={44}
+              >
+                Lihat Daftar Lokasi
+              </Button>
+            </Group>
+          </Stack>
+        </Card>
+      </Container>
+    );
+  }
+
+  let parentCabinet: { name: string; qrCode: string } | null = null;
+  let drawers: QrDrawerSummary[] = [];
+  let locationItems: QrItemSummary[] = [];
+
+  if (location.type === 'DRAWER') {
+    if (location.parentId) {
+      const parent = await db.query.locations.findFirst({
+        where: eq(locations.id, location.parentId),
+      });
+      if (parent) {
+        parentCabinet = { name: parent.name, qrCode: parent.qrCode };
+      }
+    }
+
+    const rows = await db
+      .select()
+      .from(items)
+      .where(eq(items.locationId, location.id))
+      .orderBy(asc(items.name));
+
+    locationItems = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      quantity: row.quantity,
+      unit: row.unit,
+      packageSize: row.packageSize,
+      packageUnit: row.packageUnit,
+      conditionStatus: row.conditionStatus,
+      isUncountable: row.isUncountable,
+      uncountableStatus: row.uncountableStatus,
+      ownerLabel: row.ownerLabel,
+      minStock: row.minStock,
+      notes: row.notes,
+      locationName: location.name,
+    }));
+  } else {
+    const childDrawers = await db
+      .select()
+      .from(locations)
+      .where(eq(locations.parentId, location.id))
+      .orderBy(asc(locations.qrCode), asc(locations.name));
+
+    const allLocIds = [location.id, ...childDrawers.map((d) => d.id)];
+
+    const [drawerCounts, rows] = await Promise.all([
+      db
+        .select({ locationId: items.locationId, total: count() })
+        .from(items)
+        .where(inArray(items.locationId, allLocIds))
+        .groupBy(items.locationId),
+      db
+        .select()
+        .from(items)
+        .where(inArray(items.locationId, allLocIds))
+        .orderBy(asc(items.name)),
+    ]);
+
+    const countMap = new Map<string, number>();
+    for (const c of drawerCounts) {
+      countMap.set(c.locationId, Number(c.total));
+    }
+
+    const locNameMap = new Map<string, string>();
+    locNameMap.set(location.id, location.name);
+    for (const d of childDrawers) {
+      locNameMap.set(d.id, d.name);
+    }
+
+    drawers = childDrawers.map((d) => ({
+      id: d.id,
+      name: d.name,
+      qrCode: d.qrCode,
+      itemCount: countMap.get(d.id) ?? 0,
+    }));
+
+    locationItems = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      quantity: row.quantity,
+      unit: row.unit,
+      packageSize: row.packageSize,
+      packageUnit: row.packageUnit,
+      conditionStatus: row.conditionStatus,
+      isUncountable: row.isUncountable,
+      uncountableStatus: row.uncountableStatus,
+      ownerLabel: row.ownerLabel,
+      minStock: row.minStock,
+      notes: row.notes,
+      locationName: locNameMap.get(row.locationId) ?? location.name,
+    }));
+  }
 
   return (
-    <PlaceholderPage
-      title={`Lokasi QR: ${decodeURIComponent(code)}`}
-      description="Halaman aksi cepat mobile-first & offline-first untuk mengambil barang, membuka kemasan, meminjam, atau memindah lokasi."
-      badge="Periset & Admin"
+    <QrLocationClient
+      location={{
+        id: location.id,
+        name: location.name,
+        type: location.type,
+        qrCode: location.qrCode,
+        description: location.description,
+      }}
+      parentCabinet={parentCabinet}
+      drawers={drawers}
+      items={locationItems}
     />
   );
 }

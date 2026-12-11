@@ -1,14 +1,15 @@
-import { PlaceholderPage } from '@/components/common/PlaceholderPage';
+import { LocationsManagerClient } from '@/components/locations/LocationsManagerClient';
 import { requireProfile } from '@/lib/auth';
+import { getLocationsHierarchy } from '@/lib/locations';
 
 export default async function LocationsPage() {
-  await requireProfile();
+  const profile = await requireProfile();
+  const cabinets = await getLocationsHierarchy();
 
   return (
-    <PlaceholderPage
-      title="Lokasi & QR"
-      description="Daftar 14 lemari dan laci penyimpanan beserta kode QR masing-masing lokasi."
-      badge="Periset & Admin"
+    <LocationsManagerClient
+      initialCabinets={cabinets}
+      isAdmin={profile.role === 'ADMIN'}
     />
   );
 }

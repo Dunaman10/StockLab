@@ -1,13 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
-  ActionIcon,
   AppShell,
   Avatar,
   Badge,
   Box,
+  Button,
   Group,
   Menu,
   NavLink,
@@ -15,11 +16,9 @@ import {
   Stack,
   Text,
   ThemeIcon,
-  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { notifications } from '@mantine/notifications';
 import {
   IconBox,
   IconClipboardCheck,
@@ -76,8 +75,8 @@ interface AppShellLayoutProps {
 
 export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const network = useNetwork();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -95,19 +94,20 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
     : 'PL';
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
-      notifications.show({
-        title: 'Berhasil keluar',
-        message: 'Anda telah keluar dari StockLab.',
-        color: 'teal',
-      });
-      router.push('/login');
-      router.refresh();
     } catch {
-      router.push('/login');
+      // Lanjut bersihkan sesi di server
     }
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Abaikan error jaringan saat logout
+    }
+    window.location.assign('/login');
   };
 
   return (
@@ -120,7 +120,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
       }}
       padding="md"
     >
-      <AppShell.Header px="md">
+      <AppShell.Header px="md" className="no-print">
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap="xs" wrap="nowrap">
             <ThemeIcon size={32} radius="md" variant="light" color="teal">
@@ -195,7 +195,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar p="sm" className="no-print">
         <Stack gap={4} justify="space-between" h="100%">
           <Stack gap={4}>
             {visibleNavItems.map((item) => {
@@ -219,23 +219,16 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
           </Stack>
 
           {profile && (
-            <Tooltip label="Keluar dari akun" position="right">
-              <ActionIcon
-                variant="subtle"
-                color="red"
-                size="lg"
-                w="100%"
-                onClick={handleLogout}
-                aria-label="Keluar"
-              >
-                <Group gap="xs">
-                  <IconLogout size={18} />
-                  <Text size="sm" fw={500}>
-                    Keluar
-                  </Text>
-                </Group>
-              </ActionIcon>
-            </Tooltip>
+            <Button
+              variant="light"
+              color="red"
+              fullWidth
+              leftSection={<IconLogout size={18} />}
+              onClick={handleLogout}
+              loading={loggingOut}
+            >
+              Keluar
+            </Button>
           )}
         </Stack>
       </AppShell.Navbar>

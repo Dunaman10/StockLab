@@ -6,7 +6,28 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
   .no-print {
     display: none !important;
+  }
+
+  .mantine-AppShell-root {
+    --app-shell-header-height: 0px !important;
+    --app-shell-navbar-width: 0px !important;
+  }
+
+  .mantine-AppShell-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    min-height: auto !important;
+  }
+
+  body {
+    background: #ffffff !important;
   }
 }
