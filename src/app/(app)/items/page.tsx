@@ -9,7 +9,7 @@ import { items, locations } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
 
 export default async function ItemsPage() {
-  await requireProfile();
+  const profile = await requireProfile();
 
   const [allLocations, allItems] = await Promise.all([
     db
@@ -59,6 +59,7 @@ export default async function ItemsPage() {
     <ItemsListClient
       initialItems={mappedItems}
       locationOptions={locationOptions}
+      isAdmin={profile.role === 'ADMIN'}
     />
   );
 }
