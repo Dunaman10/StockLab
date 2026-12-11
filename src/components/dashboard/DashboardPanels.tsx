@@ -128,7 +128,7 @@ export function DashboardPanels({
                                 href={`/q/${encodeURIComponent(item.qrCode)}`}
                                 size="xs"
                                 fw={600}
-                                c="dark.9"
+                                c="var(--mantine-color-text)"
                                 lineClamp={1}
                                 style={{ textDecoration: 'none' }}
                               >

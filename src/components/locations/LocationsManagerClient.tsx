@@ -419,7 +419,7 @@ export function LocationsManagerClient({
                     ) : (
                       <Stack gap="xs">
                         {cab.drawers.map((drawer) => (
-                          <Card key={drawer.id} p="sm" radius="sm" bg="gray.0">
+                          <Card key={drawer.id} p="sm" radius="sm" withBorder>
                             <Group justify="space-between" wrap="wrap" gap="xs">
                               <Group gap="sm">
                                 <Badge color="cyan" variant="outline" size="md">

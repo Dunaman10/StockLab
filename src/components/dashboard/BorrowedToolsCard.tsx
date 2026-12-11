@@ -103,7 +103,7 @@ export function BorrowedToolsCard({
                 key={`${tool.itemId}-${tool.borrowerName}-${idx}`}
                 p="sm"
                 radius="sm"
-                bg="gray.0"
+                withBorder
               >
                 <Group justify="space-between" wrap="nowrap" gap="xs">
                   <Box style={{ flex: 1 }}>

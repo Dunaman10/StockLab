@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ActionIcon,
   Alert,
   AppShell,
   Avatar,
@@ -18,7 +19,10 @@ import {
   Stack,
   Text,
   ThemeIcon,
+  Tooltip,
   UnstyledButton,
+  useComputedColorScheme,
+  useMantineColorScheme,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -32,7 +36,11 @@ import {
   IconLayoutDashboard,
   IconLogout,
   IconMapPin,
+  IconMoon,
   IconQrcode,
+  IconSun,
+  IconUserCog,
+  IconUsers,
   IconWifi,
   IconWifiOff,
 } from '@tabler/icons-react';
@@ -73,6 +81,12 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
     icon: IconFileSpreadsheet,
     adminOnly: true,
   },
+  {
+    label: 'Kelola Pengguna',
+    href: '/users',
+    icon: IconUsers,
+    adminOnly: true,
+  },
 ];
 
 interface AppShellLayoutProps {
@@ -83,6 +97,10 @@ interface AppShellLayoutProps {
 export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   const pathname = usePathname();
   const network = useNetwork();
+  const { setColorScheme } = useMantineColorScheme();
+  const computedColorScheme = useComputedColorScheme('light', {
+    getInitialValueInEffect: true,
+  });
   const [loggingOut, setLoggingOut] = useState(false);
   const [flushing, setFlushing] = useState(false);
 
@@ -180,6 +198,30 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
           </Group>
 
           <Group gap="sm" wrap="nowrap">
+            <Tooltip
+              label={
+                computedColorScheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'
+              }
+            >
+              <ActionIcon
+                variant="default"
+                size="md"
+                radius="md"
+                onClick={() =>
+                  setColorScheme(
+                    computedColorScheme === 'dark' ? 'light' : 'dark'
+                  )
+                }
+                aria-label="Ubah tema gelap atau terang"
+              >
+                {computedColorScheme === 'dark' ? (
+                  <IconSun size={16} />
+                ) : (
+                  <IconMoon size={16} />
+                )}
+              </ActionIcon>
+            </Tooltip>
+
             <Badge
               variant="light"
               color={network.online ? 'teal' : 'orange'}
@@ -225,6 +267,13 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
                     <Menu.Divider />
                   </>
                 )}
+                <Menu.Item
+                  component={Link}
+                  href="/profile"
+                  leftSection={<IconUserCog size={16} />}
+                >
+                  Profil & Password
+                </Menu.Item>
                 <Menu.Item
                   color="red"
                   leftSection={<IconLogout size={16} />}
@@ -278,7 +327,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
 
       <AppShell.Main
         pb={{ base: 92, sm: 'md' }}
-        bg="var(--mantine-color-gray-0)"
+        bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))"
       >
         {(!network.online || pendingCount > 0) && (
           <Alert

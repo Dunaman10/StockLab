@@ -120,7 +120,7 @@ export function ExportClient() {
               w={{ base: '100%', sm: 300 }}
             />
 
-            <Card p="md" radius="sm" bg="gray.0">
+            <Card p="md" radius="sm" withBorder>
               {loadingPreview ? (
                 <Group gap="xs">
                   <Loader size="xs" />

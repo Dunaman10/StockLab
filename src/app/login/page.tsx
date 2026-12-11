@@ -128,7 +128,11 @@ function LoginFormContent() {
   };
 
   return (
-    <Center mih="100dvh" bg="var(--mantine-color-gray-0)" p="md">
+    <Center
+      mih="100dvh"
+      bg="light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8))"
+      p="md"
+    >
       <Container size={420} w="100%" px={0}>
         <Paper radius="md" p="xl" withBorder shadow="sm">
           <Stack gap="lg">
