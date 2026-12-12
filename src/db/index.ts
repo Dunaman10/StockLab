@@ -25,9 +25,9 @@ function createDbInstance(): PostgresJsDatabase<typeof schema> {
     globalForDb.pgClient ??
     postgres(connectionString, {
       prepare: false,
-      max: 3,
-      idle_timeout: 20,
-      connect_timeout: 10,
+      max: 5,
+      idle_timeout: 10,
+      connect_timeout: 8,
     });
 
   const instance = drizzle(client, { schema });
