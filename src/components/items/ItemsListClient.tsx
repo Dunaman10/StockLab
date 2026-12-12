@@ -364,6 +364,12 @@ export function ItemsListClient({
                             Milik: {item.ownerLabel}
                           </Badge>
                         )}
+                        {item.activeBorrowers &&
+                          item.activeBorrowers.length > 0 && (
+                            <Badge size="xs" color="indigo" variant="light">
+                              Dipinjam: {item.activeBorrowers.join(', ')}
+                            </Badge>
+                          )}
                       </Group>
                     </Box>
 

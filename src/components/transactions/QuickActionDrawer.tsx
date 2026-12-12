@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
+  Alert,
   Badge,
   Box,
   Button,
@@ -44,6 +45,7 @@ export interface ActionableItem {
   minStock: string;
   notes: string | null;
   locationName: string;
+  activeBorrowers?: string[];
 }
 
 export interface LocationOption {
@@ -365,6 +367,16 @@ function QuickActionDrawerContent({
 
       <Tabs.Panel value="action">
         <Stack gap="md">
+          {item.activeBorrowers && item.activeBorrowers.length > 0 && (
+            <Alert color="indigo" variant="light" py="xs">
+              <Text size="xs">
+                <Text span fw={700}>
+                  Sedang dipinjam oleh:
+                </Text>{' '}
+                {item.activeBorrowers.join(', ')}
+              </Text>
+            </Alert>
+          )}
           {item.isUncountable ? (
             <Stack gap="xs">
               <Text size="xs" fw={600} c="dimmed">

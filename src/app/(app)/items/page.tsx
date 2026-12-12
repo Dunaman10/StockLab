@@ -7,16 +7,18 @@ import type {
 import { db } from '@/db';
 import { items, locations } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
+import { getActiveBorrowersMap } from '@/lib/borrows';
 
 export default async function ItemsPage() {
   const profile = await requireProfile();
 
-  const [allLocations, allItems] = await Promise.all([
+  const [allLocations, allItems, activeBorrowersMap] = await Promise.all([
     db
       .select()
       .from(locations)
       .orderBy(asc(locations.qrCode), asc(locations.name)),
     db.select().from(items).orderBy(asc(items.name)).limit(50),
+    getActiveBorrowersMap(),
   ]);
 
   const locById = new Map(allLocations.map((l) => [l.id, l]));
@@ -52,6 +54,7 @@ export default async function ItemsPage() {
           ? `${parent.name} / ${loc.name}`
           : loc.name
         : '-',
+      activeBorrowers: activeBorrowersMap.get(row.id),
     };
   });
 

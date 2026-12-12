@@ -350,6 +350,12 @@ export function QrLocationClient({
                               {item.packageUnit}
                             </Badge>
                           )}
+                          {item.activeBorrowers &&
+                            item.activeBorrowers.length > 0 && (
+                              <Badge size="sm" color="indigo" variant="light">
+                                Dipinjam: {item.activeBorrowers.join(', ')}
+                              </Badge>
+                            )}
                         </Group>
                       </Box>
 

@@ -21,6 +21,7 @@ import type {
 import { db } from '@/db';
 import { items, locations } from '@/db/schema';
 import { requireProfile } from '@/lib/auth';
+import { getActiveBorrowersMap } from '@/lib/borrows';
 
 export default async function QrLocationPage({
   params,
@@ -67,10 +68,13 @@ export default async function QrLocationPage({
     );
   }
 
-  const allLocations = await db
-    .select()
-    .from(locations)
-    .orderBy(asc(locations.qrCode), asc(locations.name));
+  const [allLocations, activeBorrowersMap] = await Promise.all([
+    db
+      .select()
+      .from(locations)
+      .orderBy(asc(locations.qrCode), asc(locations.name)),
+    getActiveBorrowersMap(),
+  ]);
 
   const locById = new Map(allLocations.map((l) => [l.id, l]));
   const locationOptions: LocationOption[] = allLocations.map((l) => {
@@ -118,6 +122,7 @@ export default async function QrLocationPage({
       minStock: row.minStock,
       notes: row.notes,
       locationName: location.name,
+      activeBorrowers: activeBorrowersMap.get(row.id),
     }));
   } else {
     const childDrawers = allLocations.filter((l) => l.parentId === location.id);
@@ -165,6 +170,7 @@ export default async function QrLocationPage({
       minStock: row.minStock,
       notes: row.notes,
       locationName: locById.get(row.locationId)?.name ?? location.name,
+      activeBorrowers: activeBorrowersMap.get(row.id),
     }));
   }
 
