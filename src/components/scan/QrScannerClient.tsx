@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   Alert,
@@ -45,9 +45,11 @@ function extractLocationCode(rawText: string): string | null {
 
 export function QrScannerClient() {
   const router = useRouter();
+  const pathname = usePathname();
   const scannerId = 'stocklab-qr-reader';
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const navigatedRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   const [cameraState, setCameraState] = useState<
     'starting' | 'active' | 'error'
@@ -119,6 +121,11 @@ export function QrScannerClient() {
         }
       );
 
+      if (!isMountedRef.current) {
+        await stopScanner();
+        return;
+      }
+
       setCameraState('active');
     } catch (err) {
       setCameraState('error');
@@ -144,6 +151,13 @@ export function QrScannerClient() {
   }, [router, stopScanner]);
 
   useEffect(() => {
+    if (pathname !== '/scan') {
+      void stopScanner();
+    }
+  }, [pathname, stopScanner]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
     const timer = setTimeout(() => {
       void startScanner();
     }, 150);
@@ -162,6 +176,7 @@ export function QrScannerClient() {
     window.addEventListener('pagehide', handlePageHide);
 
     return () => {
+      isMountedRef.current = false;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
