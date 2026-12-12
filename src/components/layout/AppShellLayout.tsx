@@ -46,7 +46,6 @@ import {
   IconWifi,
   IconWifiOff,
 } from '@tabler/icons-react';
-import { InstallBanner } from '@/components/offline/InstallBanner';
 import { SyncProvider } from '@/components/offline/SyncProvider';
 import { offlineDb } from '@/lib/offline-db';
 import { createClient } from '@/lib/supabase/client';
@@ -370,7 +369,6 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
           </Alert>
         )}
 
-        <InstallBanner />
         {children}
       </AppShell.Main>
 
