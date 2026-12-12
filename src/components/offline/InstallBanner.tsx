@@ -2,12 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import {
-  Alert,
+  Box,
   Button,
   Group,
+  Modal,
+  Stack,
   Text,
+  ThemeIcon,
 } from '@mantine/core';
-import { IconDeviceMobile, IconDownload, IconShare } from '@tabler/icons-react';
+import {
+  IconDeviceMobile,
+  IconDownload,
+  IconShare,
+} from '@tabler/icons-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -17,7 +24,7 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = 'stocklab_install_banner_dismissed';
 
 export function InstallBanner() {
-  const [dismissed, setDismissed] = useState(true);
+  const [opened, setOpened] = useState(false);
   const [isIosSafari, setIsIosSafari] = useState(false);
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -30,7 +37,8 @@ export function InstallBanner() {
 
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+      (window.navigator as unknown as { standalone?: boolean }).standalone ===
+        true;
 
     if (isStandalone) return;
 
@@ -41,14 +49,14 @@ export function InstallBanner() {
     const timer = setTimeout(() => {
       if (isIos && isSafari) {
         setIsIosSafari(true);
-        setDismissed(false);
       }
-    }, 0);
+      setOpened(true);
+    }, 600);
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setDismissed(false);
+      setOpened(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
@@ -59,7 +67,7 @@ export function InstallBanner() {
   }, []);
 
   const handleDismiss = () => {
-    setDismissed(true);
+    setOpened(false);
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(DISMISS_KEY, '1');
     }
@@ -75,63 +83,85 @@ export function InstallBanner() {
     setDeferredPrompt(null);
   };
 
-  if (dismissed) return null;
-
-  if (isIosSafari) {
-    return (
-      <Alert
-        color="teal"
-        variant="light"
-        withCloseButton
-        onClose={handleDismiss}
-        icon={<IconShare size={18} />}
-        title="Pasang StockLab di iPhone"
-        mb="md"
-        className="no-print"
-      >
-        <Text size="xs">
-          Untuk akses lebih cepat & tahan offline: ketuk ikon{' '}
-          <Text span fw={700}>
-            Share
-          </Text>{' '}
-          (kotak panah atas) lalu pilih{' '}
-          <Text span fw={700}>
-            Add to Home Screen
+  return (
+    <Modal
+      opened={opened}
+      onClose={handleDismiss}
+      centered
+      size="sm"
+      radius="lg"
+      withCloseButton
+      className="no-print"
+      title={
+        <Group gap="xs">
+          <ThemeIcon size={30} radius="md" color="teal" variant="light">
+            {isIosSafari ? (
+              <IconShare size={18} />
+            ) : (
+              <IconDeviceMobile size={18} />
+            )}
+          </ThemeIcon>
+          <Text fw={700} size="sm">
+            Pasang Aplikasi StockLab
           </Text>
-          .
-        </Text>
-      </Alert>
-    );
-  }
-
-  if (deferredPrompt) {
-    return (
-      <Alert
-        color="teal"
-        variant="light"
-        withCloseButton
-        onClose={handleDismiss}
-        icon={<IconDeviceMobile size={18} />}
-        title="Pasang Aplikasi StockLab"
-        mb="md"
-        className="no-print"
-      >
-        <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-          <Text size="xs">
-            Pasang StockLab di layar utama agar siap scan QR cepat dan bekerja
-            offline.
-          </Text>
-          <Button
-            size="xs"
-            leftSection={<IconDownload size={14} />}
-            onClick={handleInstallClick}
-          >
-            Pasang Aplikasi
-          </Button>
         </Group>
-      </Alert>
-    );
-  }
+      }
+    >
+      <Stack gap="md">
+        {isIosSafari ? (
+          <Text size="sm" c="dimmed" lh={1.5}>
+            Pasang StockLab di layar utama iPhone agar lebih cepat dibuka dan
+            tetap bisa mencatat barang saat sinyal lab lemah:
+            <br />
+            1. Ketuk ikon{' '}
+            <Text span fw={700} c="var(--mantine-color-text)">
+              Share
+            </Text>{' '}
+            (kotak panah atas) di Safari.
+            <br />
+            2. Pilih{' '}
+            <Text span fw={700} c="var(--mantine-color-text)">
+              Add to Home Screen
+            </Text>
+            .
+          </Text>
+        ) : deferredPrompt ? (
+          <Text size="sm" c="dimmed" lh={1.5}>
+            Pasang StockLab di perangkat Anda agar siap scan QR instan dan tetap
+            berfungsi saat sinyal di ruang lab terputus.
+          </Text>
+        ) : (
+          <Text size="sm" c="dimmed" lh={1.5}>
+            Pasang StockLab sebagai aplikasi di perangkat Anda melalui menu
+            browser (ikon{' '}
+            <Text span fw={700} c="var(--mantine-color-text)">
+              ⋮
+            </Text>{' '}
+            →{' '}
+            <Text span fw={700} c="var(--mantine-color-text)">
+              Install app / Add to Home screen
+            </Text>
+            ) untuk akses cepat & mode offline.
+          </Text>
+        )}
 
-  return null;
+        <Box>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" onClick={handleDismiss}>
+              Nanti Saja
+            </Button>
+            {deferredPrompt && (
+              <Button
+                color="teal"
+                leftSection={<IconDownload size={16} />}
+                onClick={handleInstallClick}
+              >
+                Pasang Sekarang
+              </Button>
+            )}
+          </Group>
+        </Box>
+      </Stack>
+    </Modal>
+  );
 }

@@ -9,9 +9,11 @@ import {
   Badge,
   Box,
   Button,
+  Card,
   Container,
   Group,
   Modal,
+  Pagination,
   PasswordInput,
   Select,
   Stack,
@@ -225,6 +227,78 @@ export function UsersManagerClient({
           }}
         />
 
+        {/* Tampilan Mobile: Kartu pengguna */}
+        <Stack gap="xs" hiddenFrom="sm">
+          {filtered.length === 0 ? (
+            <Card p="lg" ta="center">
+              <Text size="sm" c="dimmed">
+                Belum ada pengguna.
+              </Text>
+            </Card>
+          ) : (
+            filtered
+              .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+              .map((u) => (
+                <Card key={u.id} p="sm" radius="md">
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                      <Group gap={6} wrap="wrap">
+                        <Text size="sm" fw={700} truncate>
+                          {u.fullName}
+                        </Text>
+                        <Badge
+                          size="xs"
+                          color={u.role === 'ADMIN' ? 'teal' : 'cyan'}
+                          variant="light"
+                        >
+                          {u.role === 'ADMIN' ? 'Admin' : 'Periset'}
+                        </Badge>
+                      </Group>
+                      <Text size="xs" c="dimmed" truncate>
+                        {u.email}
+                      </Text>
+                    </Box>
+
+                    <Group gap={4} wrap="nowrap">
+                      <ActionIcon
+                        variant="light"
+                        color="teal"
+                        size="lg"
+                        onClick={() => handleOpenEdit(u)}
+                        aria-label={`Edit ${u.fullName}`}
+                      >
+                        <IconEdit size={16} />
+                      </ActionIcon>
+                      {u.role !== 'ADMIN' && (
+                        <ActionIcon
+                          variant="light"
+                          color="red"
+                          size="lg"
+                          onClick={() => setDeleteTarget(u)}
+                          aria-label={`Hapus ${u.fullName}`}
+                        >
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      )}
+                    </Group>
+                  </Group>
+                </Card>
+              ))
+          )}
+          {filtered.length > PAGE_SIZE && (
+            <Group justify="center" mt="xs">
+              <Pagination
+                total={Math.ceil(filtered.length / PAGE_SIZE)}
+                value={page}
+                onChange={setPage}
+                size="sm"
+              />
+            </Group>
+          )}
+        </Stack>
+
+        {/* Tampilan Desktop: DataTable */}
+        <Box visibleFrom="sm">
         <DataTable
           withTableBorder
           borderRadius="md"
@@ -325,6 +399,7 @@ export function UsersManagerClient({
             },
           ]}
         />
+        </Box>
       </Stack>
 
       {/* Modal Tambah / Edit Pengguna */}

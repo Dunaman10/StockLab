@@ -6,7 +6,10 @@ import { DataTable } from 'mantine-datatable';
 import {
   Badge,
   Box,
+  Card,
   Container,
+  Group,
+  Pagination,
   Select,
   SimpleGrid,
   Stack,
@@ -150,6 +153,91 @@ export function TransactionsTableClient({
           />
         </SimpleGrid>
 
+        {/* Tampilan Mobile: Kartu rapi tanpa terpotong */}
+        <Stack gap="xs" hiddenFrom="sm">
+          {paginated.length === 0 ? (
+            <Card p="lg" ta="center">
+              <Text size="sm" c="dimmed">
+                Belum ada transaksi yang sesuai filter.
+              </Text>
+            </Card>
+          ) : (
+            paginated.map((row) => {
+              const meta = TX_TYPE_LABELS[row.type] ?? {
+                label: row.type,
+                color: 'gray',
+              };
+              const delta = Number(row.quantityDelta);
+
+              return (
+                <Card key={row.id} p="sm" radius="md">
+                  <Stack gap={6}>
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+                      <Box style={{ flex: 1 }}>
+                        <Text size="sm" fw={700} lh={1.3}>
+                          {row.itemName}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {row.locationName}
+                        </Text>
+                      </Box>
+
+                      <Box ta="right" style={{ flexShrink: 0 }}>
+                        {row.usageAmount && row.usageUnit ? (
+                          <Text size="sm" fw={700} c="blue.7">
+                            {Number(row.usageAmount)} {row.usageUnit}
+                          </Text>
+                        ) : delta !== 0 ? (
+                          <Text
+                            size="sm"
+                            fw={700}
+                            c={delta > 0 ? 'teal.7' : 'red.7'}
+                          >
+                            {delta > 0 ? '+' : ''}
+                            {delta} {row.itemUnit}
+                          </Text>
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            -
+                          </Text>
+                        )}
+                      </Box>
+                    </Group>
+
+                    <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                      <Badge size="xs" color={meta.color} variant="light">
+                        {meta.label}
+                      </Badge>
+                      <Text size="11px" c="dimmed">
+                        {row.userName} •{' '}
+                        {dayjs(row.createdAt).format('DD MMM YYYY, HH:mm')}
+                      </Text>
+                    </Group>
+
+                    {(row.researchActivity || row.notes) && (
+                      <Text size="xs" c="dimmed" lineClamp={2}>
+                        {row.researchActivity || row.notes}
+                      </Text>
+                    )}
+                  </Stack>
+                </Card>
+              );
+            })
+          )}
+          {filtered.length > PAGE_SIZE && (
+            <Group justify="center" mt="xs">
+              <Pagination
+                total={Math.ceil(filtered.length / PAGE_SIZE)}
+                value={page}
+                onChange={setPage}
+                size="sm"
+              />
+            </Group>
+          )}
+        </Stack>
+
+        {/* Tampilan Desktop: DataTable padat */}
+        <Box visibleFrom="sm">
         <DataTable
           withTableBorder
           borderRadius="md"
@@ -256,6 +344,7 @@ export function TransactionsTableClient({
             },
           ]}
         />
+        </Box>
       </Stack>
     </Container>
   );
