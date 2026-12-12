@@ -201,11 +201,13 @@ export default async function DashboardPage({
                 QR.
               </Text>
             </Box>
-            <Link href="/scan" style={{ textDecoration: 'none' }}>
-              <Button size="md" h={44} leftSection={<IconQrcode size={18} />}>
-                Scan QR Sekarang
-              </Button>
-            </Link>
+            {!isAdmin && (
+              <Link href="/scan" style={{ textDecoration: 'none' }}>
+                <Button size="md" h={44} leftSection={<IconQrcode size={18} />}>
+                  Scan QR Sekarang
+                </Button>
+              </Link>
+            )}
           </Group>
         </Card>
 

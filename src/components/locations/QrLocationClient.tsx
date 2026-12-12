@@ -215,17 +215,19 @@ export function QrLocationClient({
                   Ke Lemari
                 </Button>
               )}
-              <Button
-                component={Link}
-                href="/scan"
-                variant="light"
-                color="teal"
-                size="sm"
-                h={44}
-                leftSection={<IconQrcode size={16} />}
-              >
-                Scan Lagi
-              </Button>
+              {!isAdmin && (
+                <Button
+                  component={Link}
+                  href="/scan"
+                  variant="light"
+                  color="teal"
+                  size="sm"
+                  h={44}
+                  leftSection={<IconQrcode size={16} />}
+                >
+                  Scan Lagi
+                </Button>
+              )}
             </Group>
           </Group>
         </Card>
@@ -301,7 +303,10 @@ export function QrLocationClient({
                   p="md"
                   radius="md"
                   onClick={() => handleCardClick(item)}
-                  style={{ cursor: 'pointer', minHeight: 68 }}
+                  style={{
+                    cursor: isAdmin ? 'default' : 'pointer',
+                    minHeight: 68,
+                  }}
                 >
                   <Stack gap="xs">
                     <Group

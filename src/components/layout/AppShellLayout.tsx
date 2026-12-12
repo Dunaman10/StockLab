@@ -62,11 +62,17 @@ interface NavItem {
   href: string;
   icon: typeof IconLayoutDashboard;
   adminOnly?: boolean;
+  researcherOnly?: boolean;
 }
 
 const DESKTOP_NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: IconLayoutDashboard },
-  { label: 'Scan QR', href: '/scan', icon: IconQrcode },
+  {
+    label: 'Scan QR',
+    href: '/scan',
+    icon: IconQrcode,
+    researcherOnly: true,
+  },
   { label: 'Inventaris', href: '/items', icon: IconBox },
   { label: 'Lokasi & QR', href: '/locations', icon: IconMapPin },
   {
@@ -138,8 +144,12 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
+  const isAdmin = profile?.role === 'ADMIN';
+
   const visibleNavItems = DESKTOP_NAV_ITEMS.filter(
-    (item) => !item.adminOnly || !profile || profile.role === 'ADMIN'
+    (item) =>
+      (!item.adminOnly || !profile || isAdmin) &&
+      (!item.researcherOnly || !isAdmin)
   );
 
   const initials = profile?.fullName
@@ -395,7 +405,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
         <Box
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
+            gridTemplateColumns: isAdmin ? 'repeat(4, 1fr)' : 'repeat(5, 1fr)',
             alignItems: 'center',
             height: 62,
             paddingInline: 4,
@@ -408,12 +418,14 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
             icon={<IconHome size={20} stroke={1.8} />}
           />
 
-          <MobileNavItem
-            href="/scan"
-            label="Scan QR"
-            active={isActive('/scan')}
-            icon={<IconQrcode size={20} stroke={1.8} />}
-          />
+          {!isAdmin && (
+            <MobileNavItem
+              href="/scan"
+              label="Scan QR"
+              active={isActive('/scan')}
+              icon={<IconQrcode size={20} stroke={1.8} />}
+            />
+          )}
 
           <MobileNavItem
             href="/items"
