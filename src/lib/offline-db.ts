@@ -58,10 +58,16 @@ export interface PendingTransactionRecord {
   createdAt: number;
 }
 
+export interface OfflineBorrowRecord {
+  itemId: string;
+  qty: number;
+}
+
 class StockLabOfflineDB extends Dexie {
   locations!: Table<OfflineLocation, string>;
   items!: Table<OfflineItem, string>;
   pendingTransactions!: Table<PendingTransactionRecord, string>;
+  myBorrows!: Table<OfflineBorrowRecord, string>;
 
   constructor() {
     super('StockLabOfflineDB');
@@ -70,6 +76,13 @@ class StockLabOfflineDB extends Dexie {
       items: 'id, locationId, name, ownerLabel, conditionStatus',
       pendingTransactions:
         'clientTxId, itemId, type, status, createdAt',
+    });
+    this.version(2).stores({
+      locations: 'id, qrCode, parentId, type',
+      items: 'id, locationId, name, ownerLabel, conditionStatus',
+      pendingTransactions:
+        'clientTxId, itemId, type, status, createdAt',
+      myBorrows: 'itemId',
     });
   }
 }

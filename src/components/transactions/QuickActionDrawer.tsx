@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ActionIcon,
   Alert,
@@ -25,6 +26,7 @@ import {
   IconMinus,
   IconPlus,
 } from '@tabler/icons-react';
+import { offlineDb } from '@/lib/offline-db';
 import { submitTransactionOfflineAware } from '@/lib/sync-manager';
 import { getCompatibleUnits } from '@/lib/units';
 
@@ -151,35 +153,14 @@ function QuickActionDrawerContent({
   const [returnableMode, setReturnableMode] = useState<'BORROW' | 'RETURN'>(
     'BORROW'
   );
-  const [myBorrowedQty, setMyBorrowedQty] = useState<number>(0);
-
-  useEffect(() => {
-    if (item.category !== 'RETURNABLE') return;
-    let cancelled = false;
-    fetch('/api/transactions?mine=1&limit=100')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (cancelled || !json?.data) return;
-        let active = 0;
-        for (const tx of json.data as Array<{
-          itemId: string;
-          type: string;
-          quantityDelta: string;
-        }>) {
-          if (tx.itemId !== item.id) continue;
-          const abs = Math.abs(Number(tx.quantityDelta));
-          if (tx.type === 'BORROW') active += abs;
-          else if (tx.type === 'RETURN') active -= abs;
-        }
-        setMyBorrowedQty(Math.max(0, active));
-      })
-      .catch(() => {
-        // Abaikan jika offline
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [item.id, item.category]);
+  const borrowRecord = useLiveQuery(
+    () =>
+      item.category === 'RETURNABLE'
+        ? offlineDb.myBorrows.get(item.id)
+        : undefined,
+    [item.id, item.category]
+  );
+  const myBorrowedQty = borrowRecord?.qty ?? 0;
   const [uncountableVal, setUncountableVal] = useState<
     'TERSEDIA' | 'SEDIKIT' | 'HABIS'
   >(item.uncountableStatus ?? 'TERSEDIA');

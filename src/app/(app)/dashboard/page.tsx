@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import dayjs from 'dayjs';
-import { and, count, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import {
   Alert,
   Box,
@@ -59,7 +59,7 @@ export default async function DashboardPage({
         or(
           and(
             eq(items.isUncountable, false),
-            lte(items.quantity, items.minStock)
+            or(lte(items.quantity, '0'), lt(items.quantity, items.minStock))
           ),
           and(
             eq(items.isUncountable, true),
@@ -85,7 +85,7 @@ export default async function DashboardPage({
         or(
           and(
             eq(items.isUncountable, false),
-            lte(items.quantity, items.minStock)
+            or(lte(items.quantity, '0'), lt(items.quantity, items.minStock))
           ),
           and(
             eq(items.isUncountable, true),

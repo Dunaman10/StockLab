@@ -146,6 +146,7 @@ export async function syncCatalog(force = true): Promise<boolean> {
     const data = (await res.json()) as {
       locations: OfflineLocation[];
       items: OfflineItem[];
+      myBorrows?: { itemId: string; qty: number }[];
     };
 
     const pending = await offlineDb.pendingTransactions
@@ -156,6 +157,10 @@ export async function syncCatalog(force = true): Promise<boolean> {
       data.items.map((it) => [it.id, it])
     );
 
+    const borrowMap = new Map<string, number>(
+      (data.myBorrows ?? []).map((b) => [b.itemId, b.qty])
+    );
+
     // Terapkan ulang mutasi tertunda secara optimistik agar UI tetap konsisten
     for (const tx of pending) {
       if (tx.status === 'FAILED') continue;
@@ -163,17 +168,35 @@ export async function syncCatalog(force = true): Promise<boolean> {
       if (target) {
         itemMap.set(tx.itemId, applyOptimisticItemUpdate(target, tx.payload));
       }
+      if (tx.type === 'BORROW') {
+        const delta = Math.abs(tx.payload.quantityDelta || 1);
+        borrowMap.set(tx.itemId, (borrowMap.get(tx.itemId) ?? 0) + delta);
+      } else if (tx.type === 'RETURN') {
+        const delta = Math.abs(tx.payload.quantityDelta || 1);
+        borrowMap.set(
+          tx.itemId,
+          Math.max(0, (borrowMap.get(tx.itemId) ?? 0) - delta)
+        );
+      }
     }
 
     await offlineDb.transaction(
       'rw',
       offlineDb.locations,
       offlineDb.items,
+      offlineDb.myBorrows,
       async () => {
         await offlineDb.locations.clear();
         await offlineDb.locations.bulkPut(data.locations);
         await offlineDb.items.clear();
         await offlineDb.items.bulkPut(Array.from(itemMap.values()));
+        await offlineDb.myBorrows.clear();
+        const activeBorrows = Array.from(borrowMap.entries())
+          .filter(([, qty]) => qty > 0)
+          .map(([itemId, qty]) => ({ itemId, qty }));
+        if (activeBorrows.length > 0) {
+          await offlineDb.myBorrows.bulkPut(activeBorrows);
+        }
       }
     );
 
@@ -221,6 +244,22 @@ export async function submitTransactionOfflineAware(
         if (serverItem) {
           await offlineDb.items.put(serverItem);
         }
+        if (payload.type === 'BORROW' || payload.type === 'RETURN') {
+          const curBorrow = await offlineDb.myBorrows.get(payload.itemId);
+          const delta = Math.abs(payload.quantityDelta || 1);
+          const nextBorrowQty =
+            payload.type === 'BORROW'
+              ? (curBorrow?.qty ?? 0) + delta
+              : Math.max(0, (curBorrow?.qty ?? 0) - delta);
+          if (nextBorrowQty > 0) {
+            await offlineDb.myBorrows.put({
+              itemId: payload.itemId,
+              qty: nextBorrowQty,
+            });
+          } else {
+            await offlineDb.myBorrows.delete(payload.itemId);
+          }
+        }
         return { synced: true, queued: false, item: serverItem };
       }
 
@@ -259,6 +298,22 @@ export async function submitTransactionOfflineAware(
   if (localItem) {
     updatedLocal = applyOptimisticItemUpdate(localItem, payload);
     await offlineDb.items.put(updatedLocal);
+  }
+  if (payload.type === 'BORROW' || payload.type === 'RETURN') {
+    const curBorrow = await offlineDb.myBorrows.get(payload.itemId);
+    const delta = Math.abs(payload.quantityDelta || 1);
+    const nextBorrowQty =
+      payload.type === 'BORROW'
+        ? (curBorrow?.qty ?? 0) + delta
+        : Math.max(0, (curBorrow?.qty ?? 0) - delta);
+    if (nextBorrowQty > 0) {
+      await offlineDb.myBorrows.put({
+        itemId: payload.itemId,
+        qty: nextBorrowQty,
+      });
+    } else {
+      await offlineDb.myBorrows.delete(payload.itemId);
+    }
   }
 
   return { synced: false, queued: true, item: updatedLocal };
