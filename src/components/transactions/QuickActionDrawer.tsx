@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Badge,
@@ -149,6 +149,35 @@ function QuickActionDrawerContent({
   const [returnableMode, setReturnableMode] = useState<'BORROW' | 'RETURN'>(
     'BORROW'
   );
+  const [myBorrowedQty, setMyBorrowedQty] = useState<number>(0);
+
+  useEffect(() => {
+    if (item.category !== 'RETURNABLE') return;
+    let cancelled = false;
+    fetch('/api/transactions?mine=1&limit=100')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.data) return;
+        let active = 0;
+        for (const tx of json.data as Array<{
+          itemId: string;
+          type: string;
+          quantityDelta: string;
+        }>) {
+          if (tx.itemId !== item.id) continue;
+          const abs = Math.abs(Number(tx.quantityDelta));
+          if (tx.type === 'BORROW') active += abs;
+          else if (tx.type === 'RETURN') active -= abs;
+        }
+        setMyBorrowedQty(Math.max(0, active));
+      })
+      .catch(() => {
+        // Abaikan jika offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, item.category]);
   const [uncountableVal, setUncountableVal] = useState<
     'TERSEDIA' | 'SEDIKIT' | 'HABIS'
   >(item.uncountableStatus ?? 'TERSEDIA');
@@ -381,16 +410,30 @@ function QuickActionDrawerContent({
           ) : (
             <Stack gap="sm">
               {item.category === 'RETURNABLE' && (
-                <SegmentedControl
-                  fullWidth
-                  size="md"
-                  value={returnableMode}
-                  onChange={(v) => setReturnableMode(v as 'BORROW' | 'RETURN')}
-                  data={[
-                    { label: 'Pinjam Alat', value: 'BORROW' },
-                    { label: 'Kembalikan Alat', value: 'RETURN' },
-                  ]}
-                />
+                <Stack gap={4}>
+                  <SegmentedControl
+                    fullWidth
+                    size="md"
+                    value={returnableMode}
+                    onChange={(v) => setReturnableMode(v as 'BORROW' | 'RETURN')}
+                    data={[
+                      { label: 'Pinjam Alat', value: 'BORROW' },
+                      {
+                        label:
+                          myBorrowedQty > 0
+                            ? `Kembalikan (${myBorrowedQty})`
+                            : 'Kembalikan Alat',
+                        value: 'RETURN',
+                        disabled: myBorrowedQty <= 0,
+                      },
+                    ]}
+                  />
+                  {myBorrowedQty <= 0 && (
+                    <Text size="11px" c="dimmed">
+                      Anda tidak memiliki pinjaman aktif untuk alat ini.
+                    </Text>
+                  )}
+                </Stack>
               )}
 
               <Box>
@@ -417,7 +460,7 @@ function QuickActionDrawerContent({
                     max={
                       item.category === 'RETURNABLE' &&
                       returnableMode === 'RETURN'
-                        ? undefined
+                        ? Math.max(1, myBorrowedQty)
                         : Math.max(1, currentQtyNum)
                     }
                     size="md"

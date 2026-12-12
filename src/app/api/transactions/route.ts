@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { items, locations, profiles, transactions } from '@/db/schema';
@@ -247,10 +247,43 @@ export async function POST(request: Request) {
         }
 
         case 'RETURN': {
+          const borrowHistory = await tx
+            .select({
+              type: transactions.type,
+              quantityDelta: transactions.quantityDelta,
+            })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.userId, profile.id),
+                eq(transactions.itemId, item.id),
+                inArray(transactions.type, ['BORROW', 'RETURN'])
+              )
+            );
+
+          let activeBorrowed = 0;
+          for (const h of borrowHistory) {
+            const absQty = Math.abs(Number(h.quantityDelta));
+            activeBorrowed += h.type === 'BORROW' ? absQty : -absQty;
+          }
+
+          if (activeBorrowed <= 0) {
+            throw new TxError(
+              'Anda tidak memiliki pinjaman aktif untuk alat ini.',
+              400
+            );
+          }
+
           if (!item.isUncountable) {
             const returnQty = Math.abs(input.quantityDelta || 1);
             if (returnQty <= 0) {
               throw new TxError('Jumlah pengembalian harus lebih dari 0.', 400);
+            }
+            if (returnQty > activeBorrowed) {
+              throw new TxError(
+                `Jumlah pengembalian melebihi pinjaman Anda (sedang dipinjam: ${activeBorrowed} ${item.unit}).`,
+                400
+              );
             }
             nextQty = currentQty + returnQty;
             ledgerDelta = returnQty;
