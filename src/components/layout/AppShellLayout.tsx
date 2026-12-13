@@ -193,11 +193,11 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
           <Group gap="xs" wrap="nowrap">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/icons/brin-icon.png"
-              alt="Logo BRIN"
+              src="/icons/icon-512x512.png"
+              alt="Logo StockLab"
               width={32}
               height={32}
-              style={{ borderRadius: '50%', objectFit: 'contain' }}
+              style={{ objectFit: 'contain' }}
             />
             <Box>
               <Text fw={700} size="md" lh={1.1}>

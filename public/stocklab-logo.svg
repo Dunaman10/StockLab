@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
+  <defs>
+    <linearGradient id="top" x1="330" y1="310" x2="840" y2="510" gradientUnits="userSpaceOnUse"><stop stop-color="#80f9a8"/><stop offset=".42" stop-color="#20d597"/><stop offset="1" stop-color="#009c8e"/></linearGradient>
+    <linearGradient id="front" x1="330" y1="365" x2="675" y2="755" gradientUnits="userSpaceOnUse"><stop stop-color="#45e99a"/><stop offset=".62" stop-color="#00b88d"/><stop offset="1" stop-color="#005e5b"/></linearGradient>
+    <linearGradient id="side" x1="690" y1="470" x2="940" y2="535" gradientUnits="userSpaceOnUse"><stop stop-color="#008a83"/><stop offset="1" stop-color="#003f4a"/></linearGradient>
+    <linearGradient id="orbit" x1="220" y1="720" x2="1040" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#58ef9b"/><stop offset=".52" stop-color="#00b98e"/><stop offset="1" stop-color="#00a77f"/></linearGradient>
+    <linearGradient id="bars" x1="710" y1="800" x2="950" y2="680" gradientUnits="userSpaceOnUse"><stop stop-color="#19e09a"/><stop offset="1" stop-color="#008b88"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#00a98b" stop-opacity=".35"/><stop offset="1" stop-color="#00a98b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1254" height="1254" fill="#fff"/>
+  <ellipse cx="625" cy="995" rx="345" ry="48" fill="url(#shadow)"/>
+  <!-- Orbital arc passing behind the mark -->
+  <path d="M286 566C430 402 708 260 892 252c139-6 203 68 180 149-32 112-188 247-375 356 154-105 268-232 282-314 13-78-49-112-151-100-157 18-369 128-542 294Z" fill="url(#orbit)" opacity=".95"/>
+  <!-- Isometric top -->
+  <path d="M330 354 590 228q31-15 62 0l278 146q24 13 2 25L716 482q-31 16-60 1L330 382q-28-11 0-28Z" fill="url(#top)"/>
+  <path d="m676 391 108-48q12-5 22 1l16 9q9 5-1 10l-103 43q-12 5-23-1l-19-9q-10-5 0-10Z" fill="#fff"/>
+  <!-- Dark right side of the block -->
+  <path d="m716 482 216-83q18-7 18 13v54q0 19-18 27l-226 88q-14 6-28 0l-62-28 100-71Z" fill="url(#side)"/>
+  <!-- Main rounded S body -->
+  <path d="m330 354 324 128q30 12 62 0l-100 71q-17 12-17 33v33q0 35-35 50l-194 82q-68 28-68-48V402q0-35 28-48Z" fill="url(#front)"/>
+  <!-- White cut through the S -->
+  <path d="m420 472 246 119q13 6 13 21v18q0 12-13 6L428 523q-17-8-17-27v-5q0-26 9-19Z" fill="#fff"/>
+  <path d="M302 599 531 704q23 11 23 32v11q0 18-19 8L317 642q-15-8-15-25Z" fill="#fff"/>
+  <!-- Lower sweep and foot of the S -->
+  <path d="M302 601q4 22 24 32l207 96q21 10 21 29v62q0 35-34 17L337 768q-35-18-35-58Z" fill="url(#front)"/>
+  <path d="m337 768 217-64v116q0 35-34 17Z" fill="#007e70" opacity=".6"/>
+  <!-- Orbit crosses in front of the lower mark -->
+  <path d="M285 568C186 676 171 761 224 803c68 54 223 6 399-83 166-84 331-211 438-345-68 147-232 297-418 394-186 97-357 132-447 78-88-53-57-163 89-279Z" fill="url(#orbit)"/>
+  <path d="M285 568C186 676 171 761 224 803c68 54 223 6 399-83 166-84 331-211 438-345-88 149-243 289-424 378-185 90-348 111-436 55-79-50-57-146 84-240Z" fill="#fff" opacity=".9"/>
+  <!-- Three rising data bars -->
+  <path d="m714 734 48-23q12-5 12 9v118q0 13-12 19l-48 25q-12 6-12-8V755q0-15 12-21Z" fill="url(#bars)"/>
+  <path d="m802 671 48-22q12-6 12 9v155q0 14-12 20l-48 24q-12 6-12-9V693q0-16 12-22Z" fill="url(#bars)"/>
+  <path d="m890 607 48-23q12-5 12 10v190q0 15-12 21l-48 24q-12 6-12-10V630q0-17 12-23Z" fill="url(#bars)"/>
+</svg>

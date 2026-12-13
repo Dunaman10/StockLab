@@ -139,11 +139,11 @@ function LoginFormContent() {
             <Stack gap="xs" align="center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/icons/brin-icon.png"
-                alt="Logo BRIN"
+                src="/icons/icon-512x512.png"
+                alt="Logo StockLab"
                 width={56}
                 height={56}
-                style={{ borderRadius: '50%', objectFit: 'contain' }}
+                style={{ objectFit: 'contain' }}
               />
               <Box ta="center">
                 <Title order={2} size="h3">
