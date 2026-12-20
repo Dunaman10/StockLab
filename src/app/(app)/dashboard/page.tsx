@@ -44,29 +44,22 @@ export default async function DashboardPage({
   const startOfMonth = dayjs().startOf('month').toDate();
 
   const [
-    totalItemsRes,
-    lowStockCountRes,
+    itemStatsRes,
     lowStockRows,
     monthlyTxRes,
     borrowRows,
     recentTxRows,
   ] = await Promise.all([
-    db.select({ total: count() }).from(items),
     db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(items)
-      .where(
-        or(
-          and(
-            eq(items.isUncountable, false),
-            or(lte(items.quantity, '0'), lt(items.quantity, items.minStock))
-          ),
-          and(
-            eq(items.isUncountable, true),
-            inArray(items.uncountableStatus, ['SEDIKIT', 'HABIS'])
-          )
-        )
-      ),
+      .select({
+        totalItems: sql<number>`count(*)::int`,
+        lowStockCount: sql<number>`count(*) filter (where (
+          (${items.isUncountable} = false and (${items.quantity} <= 0 or ${items.quantity} < ${items.minStock}))
+          or
+          (${items.isUncountable} = true and ${items.uncountableStatus} in ('SEDIKIT', 'HABIS'))
+        ))::int`,
+      })
+      .from(items),
     db
       .select({
         id: items.id,
@@ -172,8 +165,8 @@ export default async function DashboardPage({
     (t) => t.borrowedQty > 0
   );
 
-  const totalItems = Number(totalItemsRes[0]?.total ?? 0);
-  const lowStockCount = Number(lowStockCountRes[0]?.total ?? 0);
+  const totalItems = Number(itemStatsRes[0]?.totalItems ?? 0);
+  const lowStockCount = Number(itemStatsRes[0]?.lowStockCount ?? 0);
   const monthlyTxCount = Number(monthlyTxRes[0]?.total ?? 0);
 
   return (

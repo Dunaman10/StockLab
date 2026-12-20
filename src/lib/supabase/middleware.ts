@@ -36,11 +36,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Penting: jangan letakkan logika lain di antara createServerClient dan getUser
-  // agar sesi persistent tetap tersinkronisasi dengan benar.
+  // Gunakan getSession() di middleware agar pengecekan sesi berjalan lokal (<1ms)
+  // tanpa roundtrip HTTPS ke Supabase Auth pada setiap navigasi/prefetch.
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user ?? null;
 
   const { pathname } = request.nextUrl;
   const isPublicPath = PUBLIC_PATHS.some(
