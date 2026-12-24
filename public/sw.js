@@ -1,7 +1,7 @@
 // StockLab service worker: membuat aplikasi bisa dibuka tanpa sinyal.
 // Tidak pernah menyimpan halaman berisi data pengguna maupun balasan API;
 // data offline ada di IndexedDB.
-const CACHE = 'stocklab-v2';
+const CACHE = 'stocklab-v3';
 const SHELL = '/offline';
 const SLOW_NETWORK_MS = 6000;
 
@@ -52,8 +52,12 @@ async function navigate(request) {
   const shell = await caches.match(SHELL);
   if (!shell) return network;
 
-  // Di lab: halaman scan/QR tidak perlu menunggu lama sebelum beralih ke data HP.
-  if (pathname === '/scan' || pathname.startsWith('/q/')) {
+  // Di lab: halaman yang punya versi offline tidak perlu ditunggu lama.
+  // Daftar ini sama dengan hasOfflineView() di src/lib/offline-nav.ts.
+  if (
+    pathname.startsWith('/q/') ||
+    ['/', '/dashboard', '/scan', '/items', '/locations'].includes(pathname)
+  ) {
     const slow = new Promise((resolve) => setTimeout(() => resolve(shell), SLOW_NETWORK_MS));
     return Promise.race([network.catch(() => shell), slow]);
   }

@@ -37,6 +37,8 @@ import { offlineDb } from '@/lib/offline-db';
 import { syncCatalog } from '@/lib/sync-manager';
 
 interface ItemsListClientProps {
+  /** Admin di mode offline: hanya melihat. */
+  readOnly?: boolean;
   initialItems: ActionableItem[];
   locationOptions: LocationOption[];
   isAdmin: boolean;
@@ -48,6 +50,7 @@ export function ItemsListClient({
   initialItems,
   locationOptions,
   isAdmin,
+  readOnly = false,
 }: ItemsListClientProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -328,6 +331,7 @@ export function ItemsListClient({
                   p="sm"
                   radius="md"
                   onClick={() => {
+                    if (readOnly) return;
                     if (isAdmin) {
                       handleOpenEdit(item);
                     } else {
@@ -423,6 +427,7 @@ export function ItemsListClient({
             `${from}–${to} dari ${totalRecords} barang`
           }
           onRowClick={({ record }) => {
+            if (readOnly) return;
             if (isAdmin) {
               handleOpenEdit(record);
             } else {
@@ -534,7 +539,7 @@ export function ItemsListClient({
                   wrap="nowrap"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {!isAdmin && (
+                  {!isAdmin && !readOnly && (
                     <Tooltip label="Catat Pemakaian / Pinjam">
                       <ActionIcon
                         variant="light"
@@ -574,7 +579,8 @@ export function ItemsListClient({
         opened={drawerOpened}
         onClose={closeDrawer}
         locationOptions={locationOptions}
-        onSuccess={() => router.refresh()}
+        // Daftar diperbarui sendiri dari IndexedDB; SyncProvider memuat ulang halaman saat ada sinyal.
+        onSuccess={() => {}}
       />
 
       {/* Modal Tambah / Edit Barang (Admin) */}

@@ -43,7 +43,16 @@ function extractLocationCode(rawText: string): string | null {
   return null;
 }
 
-export function QrScannerClient() {
+/** Navigasi penuh: saat sinyal putus/lambat, service worker menyajikan versi offline. */
+function openWithPageLoad(code: string) {
+  window.location.assign(`/q/${encodeURIComponent(code)}`);
+}
+
+export function QrScannerClient({
+  onCode = openWithPageLoad,
+}: {
+  onCode?: (code: string) => void;
+}) {
   const pathname = usePathname();
   const scannerId = 'stocklab-qr-reader';
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -113,8 +122,7 @@ export function QrScannerClient() {
 
           navigatedRef.current = true;
           await stopScanner();
-          // Navigasi penuh: saat sinyal putus/lambat, service worker menyajikan versi offline.
-          window.location.assign(`/q/${encodeURIComponent(code)}`);
+          onCode(code);
         },
         () => {
           // Abaikan frame tanpa QR
@@ -148,7 +156,7 @@ export function QrScannerClient() {
         );
       }
     }
-  }, [stopScanner]);
+  }, [onCode, stopScanner]);
 
   useEffect(() => {
     if (pathname !== '/scan') {
@@ -197,8 +205,7 @@ export function QrScannerClient() {
     }
 
     await stopScanner();
-    // Navigasi penuh: saat sinyal putus/lambat, service worker menyajikan versi offline.
-          window.location.assign(`/q/${encodeURIComponent(code)}`);
+    onCode(code);
   };
 
   return (

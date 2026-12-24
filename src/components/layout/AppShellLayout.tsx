@@ -45,6 +45,7 @@ import {
 import { PendingQueue } from '@/components/offline/PendingQueue';
 import { SyncProvider } from '@/components/offline/SyncProvider';
 import { createClient } from '@/lib/supabase/client';
+import { hasOfflineView } from '@/lib/offline-nav';
 import { listMyPending } from '@/lib/sync-manager';
 
 export interface AppShellProfile {
@@ -155,6 +156,18 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
 
   return (
     <SyncProvider user={profile && { id: profile.id, role: profile.role }}>
+    <Box
+      // Tanpa sinyal, navigasi internal Next tidak bisa jalan: muat penuh agar
+      // service worker menyajikan versi offline.
+      onClickCapture={(e) => {
+        if (navigator.onLine) return;
+        const href = (e.target as HTMLElement).closest('a[href]')?.getAttribute('href');
+        if (!href || !hasOfflineView(href)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.location.assign(href);
+      }}
+    >
     <AppShell
       header={{ height: 56 }}
       navbar={{
@@ -461,6 +474,7 @@ export function AppShellLayout({ children, profile }: AppShellLayoutProps) {
         </Stack>
       </Drawer>
     </AppShell>
+    </Box>
     </SyncProvider>
   );
 }

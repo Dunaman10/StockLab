@@ -32,6 +32,11 @@ export function BorrowedToolsCard({
 }: BorrowedToolsCardProps) {
   const router = useRouter();
   const [tools, setTools] = useState<BorrowedToolItem[]>(initialTools);
+  const [source, setSource] = useState(initialTools);
+  if (source !== initialTools) {
+    setSource(initialTools);
+    setTools(initialTools);
+  }
   const [returningId, setReturningId] = useState<string | null>(null);
 
   const handleQuickReturn = async (tool: BorrowedToolItem) => {
@@ -114,8 +119,8 @@ export function BorrowedToolsCard({
                     </Text>
                     <Text size="xs" c="dimmed">
                       {showBorrower ? `${tool.borrowerName} • ` : ''}
-                      {tool.borrowedQty} {tool.unit} • {tool.locationName} •
-                      Sejak {tool.borrowedSince}
+                      {tool.borrowedQty} {tool.unit} • {tool.locationName}
+                      {tool.borrowedSince ? ` • Sejak ${tool.borrowedSince}` : ''}
                     </Text>
                   </Box>
 
