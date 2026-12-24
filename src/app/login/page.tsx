@@ -47,7 +47,11 @@ function LoginFormContent() {
   const nextPath = searchParams.get('next') || '/dashboard';
 
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(
+    searchParams.get('error') === 'no-profile'
+      ? 'Akun ini belum memiliki profil StockLab. Hubungi Admin Lab.'
+      : null
+  );
 
   const form = useForm({
     initialValues: {
@@ -92,7 +96,11 @@ function LoginFormContent() {
         color: 'teal',
       });
 
-      window.location.assign(nextPath.startsWith('/') ? nextPath : '/dashboard');
+      // Hanya izinkan tujuan di situs ini (tolak mis. "//situs-lain.com").
+      const target = new URL(nextPath, window.location.origin);
+      window.location.assign(
+        target.origin === window.location.origin ? target.href : '/dashboard'
+      );
     } catch (err) {
       const msg =
         err instanceof Error

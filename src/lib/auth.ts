@@ -24,51 +24,22 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   }
 
   const supabase = await createClient();
-  const {
-    data: { session },
-    error,
-  } = await supabase.auth.getSession();
-  const user = session?.user;
+  // getClaims() memverifikasi tanda tangan token. Jangan pakai getSession() di server:
+  // isinya berasal dari cookie dan bisa dipalsukan.
+  const { data, error } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
 
-  if (error || !user) {
+  if (error || !userId) {
     return null;
   }
 
-  const userId = user.id;
-  const userEmail = user.email;
-  const userFullName =
-    typeof user.user_metadata?.full_name === 'string'
-      ? user.user_metadata.full_name
-      : undefined;
-
-  const existing = await db.query.profiles.findFirst({
+  // Profil hanya dibuat oleh Admin (menu Pengguna) atau skrip seed.
+  // Akun Auth tanpa profil tidak mendapat akses.
+  const profile = await db.query.profiles.findFirst({
     where: eq(profiles.id, userId),
   });
 
-  if (existing) {
-    return existing;
-  }
-
-  const fallbackName =
-    (userFullName && userFullName.trim()) ||
-    userEmail?.split('@')[0] ||
-    'Periset Lab';
-
-  await db
-    .insert(profiles)
-    .values({
-      id: userId,
-      email: userEmail ?? `${userId}@stocklab.local`,
-      fullName: fallbackName,
-      role: 'RESEARCHER',
-    })
-    .onConflictDoNothing();
-
-  const created = await db.query.profiles.findFirst({
-    where: eq(profiles.id, userId),
-  });
-
-  return created ?? null;
+  return profile ?? null;
 });
 
 /**
@@ -78,7 +49,8 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 export async function requireProfile(): Promise<Profile> {
   const profile = await getCurrentProfile();
   if (!profile) {
-    redirect('/login');
+    // Parameter ini mencegah middleware memantulkan sesi tanpa profil kembali ke dashboard.
+    redirect('/login?error=no-profile');
   }
   return profile;
 }

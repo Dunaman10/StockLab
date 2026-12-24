@@ -36,12 +36,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Gunakan getSession() di middleware agar pengecekan sesi berjalan lokal (<1ms)
-  // tanpa roundtrip HTTPS ke Supabase Auth pada setiap navigasi/prefetch.
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const user = session?.user ?? null;
+  // getClaims() memverifikasi tanda tangan token (lokal untuk kunci asimetris,
+  // lewat server Supabase untuk kunci simetris) dan me-refresh sesi kedaluwarsa.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const { pathname } = request.nextUrl;
   const isPublicPath = PUBLIC_PATHS.some(
@@ -57,7 +55,11 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && pathname.startsWith('/login')) {
+  if (
+    user &&
+    pathname.startsWith('/login') &&
+    !request.nextUrl.searchParams.has('error')
+  ) {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = '/dashboard';
     dashboardUrl.search = '';
