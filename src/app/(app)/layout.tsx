@@ -15,6 +15,7 @@ export default async function AppGroupLayout({
     const dbProfile = await getCurrentProfile();
     if (dbProfile) {
       profile = {
+        id: dbProfile.id,
         fullName: dbProfile.fullName,
         email: dbProfile.email,
         role: dbProfile.role,

@@ -67,7 +67,7 @@ export function BorrowedToolsCard({
           )
           .filter((t) => t.borrowedQty > 0)
       );
-      router.refresh();
+      if (!res.queued) router.refresh();
     } catch (err) {
       notifications.show({
         title: 'Gagal mengembalikan',

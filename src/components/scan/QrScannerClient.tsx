@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   Alert,
@@ -44,7 +44,6 @@ function extractLocationCode(rawText: string): string | null {
 }
 
 export function QrScannerClient() {
-  const router = useRouter();
   const pathname = usePathname();
   const scannerId = 'stocklab-qr-reader';
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -114,7 +113,8 @@ export function QrScannerClient() {
 
           navigatedRef.current = true;
           await stopScanner();
-          router.push(`/q/${encodeURIComponent(code)}`);
+          // Navigasi penuh: saat sinyal putus/lambat, service worker menyajikan versi offline.
+          window.location.assign(`/q/${encodeURIComponent(code)}`);
         },
         () => {
           // Abaikan frame tanpa QR
@@ -148,7 +148,7 @@ export function QrScannerClient() {
         );
       }
     }
-  }, [router, stopScanner]);
+  }, [stopScanner]);
 
   useEffect(() => {
     if (pathname !== '/scan') {
@@ -197,7 +197,8 @@ export function QrScannerClient() {
     }
 
     await stopScanner();
-    router.push(`/q/${encodeURIComponent(code)}`);
+    // Navigasi penuh: saat sinyal putus/lambat, service worker menyajikan versi offline.
+          window.location.assign(`/q/${encodeURIComponent(code)}`);
   };
 
   return (

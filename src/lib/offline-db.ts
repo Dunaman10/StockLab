@@ -46,6 +46,10 @@ export interface PendingTransactionPayload {
   uncountableStatus?: 'TERSEDIA' | 'SEDIKIT' | 'HABIS' | null;
   researchActivity?: string | null;
   notes?: string | null;
+  /** Pemilik transaksi; server menolak jika berbeda dengan akun yang sedang login. */
+  userId?: string;
+  /** Waktu kejadian di HP, dipakai sebagai waktu transaksi saat baru terkirim belakangan. */
+  occurredAt?: string;
 }
 
 export interface PendingTransactionRecord {
@@ -56,6 +60,9 @@ export interface PendingTransactionRecord {
   status: 'PENDING' | 'SYNCING' | 'FAILED';
   errorMessage: string | null;
   createdAt: number;
+  userId?: string;
+  /** Jumlah balasan 5xx, agar satu data bermasalah tidak menahan antrean selamanya. */
+  attempts?: number;
 }
 
 export interface OfflineBorrowRecord {

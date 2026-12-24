@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { items, locations, profiles, transactions } from '@/db/schema';
 import { getCurrentProfile } from '@/lib/auth';
+import { resolveTxTime } from '@/lib/tx-time';
 import { convertUnit } from '@/lib/units';
 
 class TxError extends Error {
@@ -40,6 +41,8 @@ const createTxSchema = z.object({
     .optional(),
   researchActivity: z.string().trim().max(500).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
+  userId: z.string().uuid().optional(),
+  occurredAt: z.string().datetime().optional(),
 });
 
 export async function GET(request: Request) {
@@ -98,6 +101,14 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
   const clientTxId = input.clientTxId ?? crypto.randomUUID();
+
+  // Antrean milik akun lain (HP dipakai bergantian) tidak boleh tercatat atas nama ini.
+  if (input.userId && input.userId !== profile.id) {
+    return NextResponse.json(
+      { error: 'Transaksi ini milik akun lain.', code: 'OWNER_MISMATCH' },
+      { status: 409 }
+    );
+  }
 
   if (
     (input.type === 'IN' || input.type === 'OPNAME_ADJUST') &&
@@ -380,6 +391,7 @@ export async function POST(request: Request) {
           toLocationId,
           researchActivity: input.researchActivity || null,
           notes: input.notes || null,
+          createdAt: resolveTxTime(input.occurredAt, now),
         })
         .returning();
 

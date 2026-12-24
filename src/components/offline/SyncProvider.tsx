@@ -2,19 +2,29 @@
 
 import { useEffect } from 'react';
 import { notifications } from '@mantine/notifications';
+import { registerServiceWorker } from '@/lib/register-sw';
 import {
   flushPendingTransactions,
+  listMyPending,
+  rememberUser,
   syncCatalog,
+  type OfflineUser,
 } from '@/lib/sync-manager';
 
-export function SyncProvider({ children }: { children: React.ReactNode }) {
+const RETRY_INTERVAL_MS = 15_000;
+
+export function SyncProvider({
+  children,
+  user,
+}: {
+  children: React.ReactNode;
+  user?: OfflineUser | null;
+}) {
   useEffect(() => {
-    // Daftarkan Service Worker untuk caching shell & static assets (tanpa Background Sync API)
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Abaikan jika SW gagal didaftarkan pada mode tertentu
-      });
-    }
+    if (user) rememberUser(user);
+    void registerServiceWorker();
+    // Minta browser tidak menghapus antrean saat memori HP penuh.
+    void navigator.storage?.persist?.();
 
     const runForegroundSync = async (showToast: boolean) => {
       if (!navigator.onLine) return;
@@ -34,7 +44,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
 
     // 1. Saat aplikasi pertama kali dimuat dalam kondisi online
-    void runForegroundSync(false);
+    void runForegroundSync(true);
 
     // 2. Saat koneksi kembali online
     const handleOnline = () => {
@@ -43,19 +53,27 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
     // 3. Saat pengguna kembali membuka tab/aplikasi PWA (Foreground Sync iOS/Android)
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine) {
+      if (document.visibilityState === 'visible') {
         void runForegroundSync(true);
       }
     };
+
+    // 4. Berkala: sinyal lemah sering tidak memicu event "online" sama sekali.
+    const timer = window.setInterval(async () => {
+      if ((await listMyPending()).some((r) => r.status !== 'FAILED')) {
+        void runForegroundSync(true);
+      }
+    }, RETRY_INTERVAL_MS);
 
     window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [user?.id, user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <>{children}</>;
 }

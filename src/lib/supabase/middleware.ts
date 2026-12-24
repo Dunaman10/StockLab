@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/auth'];
+// '/offline' hanya kerangka tanpa data server; harus bisa disimpan service worker.
+const PUBLIC_PATHS = ['/login', '/auth', '/offline'];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({

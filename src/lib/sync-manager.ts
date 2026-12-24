@@ -3,10 +3,11 @@ import {
   type OfflineItem,
   type OfflineLocation,
   type PendingTransactionPayload,
+  type PendingTransactionRecord,
 } from '@/lib/offline-db';
 import { convertUnit } from '@/lib/units';
 
-let isFlushing = false;
+let activeFlush: Promise<FlushResult> | null = null;
 let isSyncingCatalog = false;
 
 export function applyOptimisticItemUpdate(
@@ -122,6 +123,52 @@ export function applyOptimisticItemUpdate(
 
 const CATALOG_SYNC_KEY = 'stocklab_last_catalog_sync';
 const CATALOG_SYNC_TTL_MS = 5 * 60 * 1000; // 5 menit
+const USER_KEY = 'stocklab_user';
+
+const SEND_TIMEOUT_MS = 15_000; // satu pengiriman transaksi
+const SUBMIT_WAIT_MS = 4_000; // lama maksimal tombol "Simpan" menunggu server
+const CATALOG_TIMEOUT_MS = 30_000;
+const MAX_SERVER_ERRORS = 10;
+
+export interface OfflineUser {
+  id: string;
+  role: 'ADMIN' | 'RESEARCHER';
+}
+
+export function rememberUser(user: OfflineUser) {
+  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function getRememberedUser(): OfflineUser | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(USER_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function isMine(record: PendingTransactionRecord): boolean {
+  const me = getRememberedUser()?.id;
+  return !record.userId || !me || record.userId === me;
+}
+
+/** Antrean milik akun yang sedang dipakai, urut dari yang paling lama. */
+export async function listMyPending(): Promise<PendingTransactionRecord[]> {
+  const all = await offlineDb.pendingTransactions.orderBy('createdAt').toArray();
+  return all.filter(isMine);
+}
+
+async function applyBorrowDelta(payload: PendingTransactionPayload) {
+  if (payload.type !== 'BORROW' && payload.type !== 'RETURN') return;
+  const current = (await offlineDb.myBorrows.get(payload.itemId))?.qty ?? 0;
+  const delta = Math.abs(payload.quantityDelta || 1);
+  const next = current + (payload.type === 'BORROW' ? delta : -delta);
+  if (next > 0) {
+    await offlineDb.myBorrows.put({ itemId: payload.itemId, qty: next });
+  } else {
+    await offlineDb.myBorrows.delete(payload.itemId);
+  }
+}
 
 export async function syncCatalog(force = true): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.onLine) return false;
@@ -131,8 +178,7 @@ export async function syncCatalog(force = true): Promise<boolean> {
     const lastSync = Number(window.localStorage.getItem(CATALOG_SYNC_KEY) ?? '0');
     const existingCount = await offlineDb.items.count();
     if (existingCount > 0 && Date.now() - lastSync < CATALOG_SYNC_TTL_MS) {
-      window.localStorage.setItem(CATALOG_SYNC_KEY, String(Date.now()));
-    return true;
+      return true;
     }
   }
 
@@ -140,6 +186,8 @@ export async function syncCatalog(force = true): Promise<boolean> {
   try {
     const res = await fetch('/api/sync/catalog', {
       cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
     });
     if (!res.ok) return false;
 
@@ -149,54 +197,33 @@ export async function syncCatalog(force = true): Promise<boolean> {
       myBorrows?: { itemId: string; qty: number }[];
     };
 
-    const pending = await offlineDb.pendingTransactions
-      .orderBy('createdAt')
-      .toArray();
-
-    const itemMap = new Map<string, OfflineItem>(
-      data.items.map((it) => [it.id, it])
-    );
-
-    const borrowMap = new Map<string, number>(
-      (data.myBorrows ?? []).map((b) => [b.itemId, b.qty])
-    );
-
-    // Terapkan ulang mutasi tertunda secara optimistik agar UI tetap konsisten
-    for (const tx of pending) {
-      if (tx.status === 'FAILED') continue;
-      const target = itemMap.get(tx.itemId);
-      if (target) {
-        itemMap.set(tx.itemId, applyOptimisticItemUpdate(target, tx.payload));
-      }
-      if (tx.type === 'BORROW') {
-        const delta = Math.abs(tx.payload.quantityDelta || 1);
-        borrowMap.set(tx.itemId, (borrowMap.get(tx.itemId) ?? 0) + delta);
-      } else if (tx.type === 'RETURN') {
-        const delta = Math.abs(tx.payload.quantityDelta || 1);
-        borrowMap.set(
-          tx.itemId,
-          Math.max(0, (borrowMap.get(tx.itemId) ?? 0) - delta)
-        );
-      }
-    }
-
     await offlineDb.transaction(
       'rw',
       offlineDb.locations,
       offlineDb.items,
       offlineDb.myBorrows,
+      offlineDb.pendingTransactions,
       async () => {
+        const itemMap = new Map(data.items.map((it) => [it.id, it]));
+        await offlineDb.myBorrows.clear();
+        await offlineDb.myBorrows.bulkPut(
+          (data.myBorrows ?? []).filter((b) => b.qty > 0)
+        );
+
+        // Terapkan ulang mutasi tertunda secara optimistik agar UI tetap konsisten
+        for (const tx of await listMyPending()) {
+          if (tx.status === 'FAILED') continue;
+          const target = itemMap.get(tx.itemId);
+          if (target) {
+            itemMap.set(tx.itemId, applyOptimisticItemUpdate(target, tx.payload));
+          }
+          await applyBorrowDelta(tx.payload);
+        }
+
         await offlineDb.locations.clear();
         await offlineDb.locations.bulkPut(data.locations);
         await offlineDb.items.clear();
         await offlineDb.items.bulkPut(Array.from(itemMap.values()));
-        await offlineDb.myBorrows.clear();
-        const activeBorrows = Array.from(borrowMap.entries())
-          .filter(([, qty]) => qty > 0)
-          .map(([itemId, qty]) => ({ itemId, qty }));
-        if (activeBorrows.length > 0) {
-          await offlineDb.myBorrows.bulkPut(activeBorrows);
-        }
       }
     );
 
@@ -209,6 +236,140 @@ export async function syncCatalog(force = true): Promise<boolean> {
   }
 }
 
+type SendResult =
+  | { kind: 'ok'; item: OfflineItem | null }
+  | { kind: 'rejected'; message: string } // ditolak server, tidak akan berhasil jika diulang
+  | { kind: 'auth' } // perlu login (lagi); data disimpan
+  | { kind: 'server' } // error 5xx
+  | { kind: 'network' }; // putus, timeout, atau balasan bukan dari server kita
+
+async function send(payload: PendingTransactionPayload): Promise<SendResult> {
+  try {
+    const res = await fetch('/api/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      // Pengalihan ke halaman login tidak boleh dianggap berhasil.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    if (res.type === 'opaqueredirect' || res.status === 401) {
+      return { kind: 'auth' };
+    }
+    const json = await res.json().catch(() => null);
+    if (json?.code === 'OWNER_MISMATCH') return { kind: 'auth' };
+    if (res.status >= 500) return { kind: 'server' };
+    // Hanya balasan JSON dari API kita yang dipercaya (bukan halaman Wi-Fi/proxy).
+    if (res.ok && json?.data) return { kind: 'ok', item: json.item ?? null };
+    const retryable = [408, 425, 429].includes(res.status);
+    if (res.status >= 400 && !retryable && json?.error) {
+      return { kind: 'rejected', message: json.error };
+    }
+    return { kind: 'network' };
+  } catch {
+    return { kind: 'network' };
+  }
+}
+
+export interface FlushResult {
+  sentCount: number;
+  failedCount: number;
+  remainingCount: number;
+  needsLogin: boolean;
+}
+
+async function runFlush(): Promise<FlushResult> {
+  let sentCount = 0;
+  let failedCount = 0;
+  let needsLogin = false;
+  const tried = new Set<string>();
+
+  // Antrean dibaca ulang tiap putaran agar transaksi yang baru masuk ikut terkirim.
+  while (navigator.onLine) {
+    const record = (await listMyPending()).find(
+      (r) => r.status !== 'FAILED' && !tried.has(r.clientTxId)
+    );
+    if (!record) break;
+    const id = record.clientTxId;
+    tried.add(id);
+    await offlineDb.pendingTransactions.update(id, { status: 'SYNCING' });
+
+    const result = await send(record.payload);
+
+    if (result.kind === 'ok') {
+      await offlineDb.transaction(
+        'rw',
+        offlineDb.items,
+        offlineDb.pendingTransactions,
+        async () => {
+          await offlineDb.pendingTransactions.delete(id);
+          if (!result.item) return;
+          let item = result.item;
+          for (const later of await listMyPending()) {
+            if (later.itemId === item.id && later.status !== 'FAILED') {
+              item = applyOptimisticItemUpdate(item, later.payload);
+            }
+          }
+          await offlineDb.items.put(item);
+        }
+      );
+      sentCount++;
+      continue;
+    }
+
+    if (result.kind === 'rejected') {
+      await offlineDb.pendingTransactions.update(id, {
+        status: 'FAILED',
+        errorMessage: result.message,
+      });
+      failedCount++;
+      continue;
+    }
+
+    const attempts = (record.attempts ?? 0) + (result.kind === 'server' ? 1 : 0);
+    const giveUp = attempts >= MAX_SERVER_ERRORS;
+    await offlineDb.pendingTransactions.update(id, {
+      status: giveUp ? 'FAILED' : 'PENDING',
+      errorMessage: giveUp ? 'Server terus mengalami error. Hubungi Admin.' : null,
+      attempts,
+    });
+    needsLogin = result.kind === 'auth';
+    break; // jaga urutan; coba lagi nanti
+  }
+
+  // Samakan stok lokal dengan server, tanpa membuat pemanggil menunggu.
+  if (sentCount > 0 || failedCount > 0) void syncCatalog();
+
+  const remainingCount = (await listMyPending()).length;
+  return { sentCount, failedCount, remainingCount, needsLogin };
+}
+
+export function flushPendingTransactions(): Promise<FlushResult> {
+  activeFlush ??= (
+    // Web Locks mencegah dua tab mengirim antrean yang sama bersamaan.
+    navigator.locks
+      ? (async (): Promise<FlushResult> => await navigator.locks.request('stocklab-flush', runFlush))()
+      : runFlush()
+  ).finally(() => {
+    activeFlush = null;
+  });
+  return activeFlush;
+}
+
+export async function retryTransaction(clientTxId: string) {
+  await offlineDb.pendingTransactions.update(clientTxId, {
+    status: 'PENDING',
+    errorMessage: null,
+    attempts: 0,
+  });
+  return flushPendingTransactions();
+}
+
+export async function discardTransaction(clientTxId: string) {
+  await offlineDb.pendingTransactions.delete(clientTxId);
+  void syncCatalog();
+}
+
 export interface SubmitTxResult {
   synced: boolean;
   queued: boolean;
@@ -216,195 +377,63 @@ export interface SubmitTxResult {
 }
 
 export async function submitTransactionOfflineAware(
-  payloadWithoutId: Omit<PendingTransactionPayload, 'clientTxId'>
+  input: Omit<PendingTransactionPayload, 'clientTxId'>
 ): Promise<SubmitTxResult> {
   const clientTxId = crypto.randomUUID();
+  const userId = getRememberedUser()?.id;
   const payload: PendingTransactionPayload = {
-    ...payloadWithoutId,
+    ...input,
     clientTxId,
+    userId,
+    occurredAt: new Date().toISOString(),
   };
 
-  if (typeof navigator !== 'undefined' && navigator.onLine) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    try {
-      const res = await fetch('/api/transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const json = await res.json();
-        const serverItem = (json.item ?? null) as OfflineItem | null;
-        if (serverItem) {
-          await offlineDb.items.put(serverItem);
-        }
-        if (payload.type === 'BORROW' || payload.type === 'RETURN') {
-          const curBorrow = await offlineDb.myBorrows.get(payload.itemId);
-          const delta = Math.abs(payload.quantityDelta || 1);
-          const nextBorrowQty =
-            payload.type === 'BORROW'
-              ? (curBorrow?.qty ?? 0) + delta
-              : Math.max(0, (curBorrow?.qty ?? 0) - delta);
-          if (nextBorrowQty > 0) {
-            await offlineDb.myBorrows.put({
-              itemId: payload.itemId,
-              qty: nextBorrowQty,
-            });
-          } else {
-            await offlineDb.myBorrows.delete(payload.itemId);
-          }
-        }
-        return { synced: true, queued: false, item: serverItem };
-      }
-
-      if (res.status >= 400 && res.status < 500) {
-        const json = await res.json().catch(() => ({}));
-        throw new Error(
-          json.error ?? 'Transaksi ditolak karena data tidak valid.'
-        );
-      }
-    } catch (err) {
-      clearTimeout(timeoutId);
-      // Jika error validasi 4xx dari server, lempar agar tidak masuk antrean offline
-      if (
-        err instanceof Error &&
-        err.name !== 'AbortError' &&
-        !(err instanceof TypeError)
-      ) {
-        throw err;
-      }
-      // Error jaringan / timeout / 5xx -> lanjut ke antrean offline
-    }
-  }
-
-  await offlineDb.pendingTransactions.put({
-    clientTxId,
-    itemId: payload.itemId,
-    type: payload.type,
-    payload,
-    status: 'PENDING',
-    errorMessage: null,
-    createdAt: Date.now(),
-  });
-
-  const localItem = await offlineDb.items.get(payload.itemId);
-  let updatedLocal: OfflineItem | null = null;
-  if (localItem) {
-    updatedLocal = applyOptimisticItemUpdate(localItem, payload);
-    await offlineDb.items.put(updatedLocal);
-  }
-  if (payload.type === 'BORROW' || payload.type === 'RETURN') {
-    const curBorrow = await offlineDb.myBorrows.get(payload.itemId);
-    const delta = Math.abs(payload.quantityDelta || 1);
-    const nextBorrowQty =
-      payload.type === 'BORROW'
-        ? (curBorrow?.qty ?? 0) + delta
-        : Math.max(0, (curBorrow?.qty ?? 0) - delta);
-    if (nextBorrowQty > 0) {
-      await offlineDb.myBorrows.put({
+  // 1. Simpan di HP DULU, supaya tidak hilang walau aplikasi ditutup saat mengirim.
+  const previous = await offlineDb.transaction(
+    'rw',
+    offlineDb.items,
+    offlineDb.myBorrows,
+    offlineDb.pendingTransactions,
+    async () => {
+      const item = await offlineDb.items.get(payload.itemId);
+      const borrow = await offlineDb.myBorrows.get(payload.itemId);
+      await offlineDb.pendingTransactions.put({
+        clientTxId,
         itemId: payload.itemId,
-        qty: nextBorrowQty,
-      });
-    } else {
-      await offlineDb.myBorrows.delete(payload.itemId);
-    }
-  }
-
-  return { synced: false, queued: true, item: updatedLocal };
-}
-
-export interface FlushResult {
-  sentCount: number;
-  failedCount: number;
-  remainingCount: number;
-}
-
-export async function flushPendingTransactions(
-  includeFailed = false
-): Promise<FlushResult> {
-  if (typeof window === 'undefined' || !navigator.onLine) {
-    const remainingCount = await offlineDb.pendingTransactions.count();
-    return { sentCount: 0, failedCount: 0, remainingCount };
-  }
-
-  if (isFlushing) {
-    const remainingCount = await offlineDb.pendingTransactions.count();
-    return { sentCount: 0, failedCount: 0, remainingCount };
-  }
-
-  isFlushing = true;
-  let sentCount = 0;
-  let failedCount = 0;
-
-  try {
-    const queue = await offlineDb.pendingTransactions
-      .orderBy('createdAt')
-      .toArray();
-
-    for (const record of queue) {
-      if (!includeFailed && record.status === 'FAILED') {
-        continue;
-      }
-
-      await offlineDb.pendingTransactions.update(record.clientTxId, {
-        status: 'SYNCING',
+        type: payload.type,
+        payload,
+        userId,
+        status: 'PENDING',
         errorMessage: null,
+        createdAt: Date.now(),
       });
-
-      try {
-        const res = await fetch('/api/transactions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(record.payload),
-        });
-
-        if (res.ok) {
-          const json = await res.json().catch(() => ({}));
-          if (json.item) {
-            await offlineDb.items.put(json.item as OfflineItem);
-          }
-          await offlineDb.pendingTransactions.delete(record.clientTxId);
-          sentCount++;
-          continue;
-        }
-
-        if (res.status >= 400 && res.status < 500) {
-          const json = await res.json().catch(() => ({}));
-          await offlineDb.pendingTransactions.update(record.clientTxId, {
-            status: 'FAILED',
-            errorMessage:
-              json.error ?? 'Transaksi ditolak oleh server (4xx).',
-          });
-          failedCount++;
-          continue;
-        }
-
-        // 5xx -> kembalikan ke PENDING dan hentikan flush sementara
-        await offlineDb.pendingTransactions.update(record.clientTxId, {
-          status: 'PENDING',
-        });
-        break;
-      } catch {
-        await offlineDb.pendingTransactions.update(record.clientTxId, {
-          status: 'PENDING',
-        });
-        break;
+      if (item) {
+        await offlineDb.items.put(applyOptimisticItemUpdate(item, payload));
       }
+      await applyBorrowDelta(payload);
+      return { item, borrow };
     }
+  );
 
-    if (sentCount > 0) {
-      await syncCatalog();
-    }
-
-    const remainingCount = await offlineDb.pendingTransactions.count();
-    return { sentCount, failedCount, remainingCount };
-  } finally {
-    isFlushing = false;
+  // 2. Coba kirim, tetapi jangan menahan pengguna terlalu lama.
+  if (navigator.onLine) {
+    await Promise.race([
+      flushPendingTransactions(),
+      new Promise((resolve) => setTimeout(resolve, SUBMIT_WAIT_MS)),
+    ]);
   }
+
+  const record = await offlineDb.pendingTransactions.get(clientTxId);
+  if (record?.status === 'FAILED') {
+    // Ditolak saat pengguna masih melihat layar: batalkan dan beri tahu alasannya.
+    await offlineDb.pendingTransactions.delete(clientTxId);
+    if (previous.item) await offlineDb.items.put(previous.item);
+    if (previous.borrow) await offlineDb.myBorrows.put(previous.borrow);
+    else await offlineDb.myBorrows.delete(payload.itemId);
+    void syncCatalog();
+    throw new Error(record.errorMessage ?? 'Transaksi ditolak server.');
+  }
+
+  const item = (await offlineDb.items.get(payload.itemId)) ?? null;
+  return { synced: !record, queued: Boolean(record), item };
 }
